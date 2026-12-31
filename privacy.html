@@ -15,32 +15,35 @@
     <h2>What you keep private</h2>
     <p>It is stored in this browser, on this device, and is not sent to us. If you clear the browser’s data, it is gone.</p>
     <h2>What you share</h2>
-    <p>When you choose to share a line, we store its words, its language, the day, whether another line reminded you of it, and whether it is waiting, shared, declined or hidden. We do not ask for your name, and we do not store who sent it.</p>
+    <p>When you choose to share a line, we store its words, its language, the day, whether another line reminded you of it, and whether it is waiting, shared, declined or hidden, and the kind of reason if it was not shared. We do not ask for your name, and we do not store who sent it.</p>
     <p>Each shared line gets its own secret key, kept only on your device. It lets you take the line back. We store a scrambled form of it. Because every line has a different key, our records do not show which lines came from the same person. If you clear your browser’s data, the key is lost and the app can no longer take the line back for you.</p>
-    <p>Everyone can read a shared line once a person has approved it, together with its language and the day it was approved. Please leave out names, places and contact details, your own or anybody else’s.</p>
+    <p>Everyone can read a shared line once it has passed the check described below, together with its language and the day it was approved. Please leave out names, places and contact details, your own or anybody else’s.</p>
     <h2>Checking lines before they appear</h2>
-    <p>A program looks for links, contact details, spam, unkind words and signs that someone may be in distress. Then a person reads the line and decides. If a line suggests the writer is in distress, the reviewer sees it first and can leave a private word that appears in the writer’s own garden.</p>
+    <p>No person usually reads a line before it appears. First, fixed rules in your browser and on our server look for links, contact details, hurtful words, repeated text and signs that someone may be in distress. Then an AI service reads the words and decides whether they are sincere thanks that everyone can read.</p>
+    <p>For that check, the words of the line are sent to OpenRouter, a company in the United States, which passes them to a company that runs an AI model. At present that is Microsoft Azure, which runs a model made by OpenAI. If it does not answer, one of several companies that run a model made by Google is used. Only the words are sent, with our instructions: not the language, not the day, not your network address, and nothing about you or your device. We ask OpenRouter to use only companies that say they do not keep the words or train on them. OpenRouter says it does not store them either, except where the law requires it for material that harms children.</p>
+    <p>Lines you keep only for yourself are never sent. Lines in which the fixed rules see signs of distress are not sent to the AI service either; they are kept out of the shared garden, and the person who runs Mazeed may see them and leave a private word that appears in the writer’s own garden.</p>
+    <p>The check can be wrong. The person who runs Mazeed can look at lines that were held, declined or reported, and can hide or bring back any shared line. If the check cannot be made, the line waits and is not shown.</p>
     <p>This is not an emergency service, and nobody watches it at all hours. We cannot find or contact you, because we do not know who you are.</p>
     <h2>Me too, and reports</h2>
-    <p>When you say me too, we remember only that the line has reminded someone. We do not store who, or how many. When you report a line, we store the line, the reason and the day.</p>
+    <p>When you say me too, we remember only that the line has reminded someone. We do not store who, or how many. When you report a line, we store the line, the reason and the day. Two reports from different networks in one day have the line checked again, and four hide it.</p>
     <h2>If you sign in</h2>
     <p>Signing in is optional and uses Google. We then receive your name, email address and profile picture from Google, and we store them with your account. We store a copy of your garden, including your private lines, so that your other devices can show it.</p>
     <p>Other people cannot read it, and neither can the reviewer through the review page. It is not end-to-end encrypted, so whoever runs the database could technically read it. If you want a line to be seen by nobody else at all, do not sign in.</p>
     <p>Your copy of a line you shared is in your account too, so for people who sign in, the words could be matched to the shared line by whoever runs the database.</p>
     <h2>Your network address</h2>
-    <p>To stop floods of messages, we turn your network address into a scrambled code with a secret that changes every day, and count requests against it. The codes and the secrets are deleted within about two days. They are not stored with any line. Our hosting companies keep their own technical logs, which can include network addresses.</p>
+    <p>To stop floods of messages, and to keep sharing fair, we limit how many lines one person can share. For this we make scrambled codes, with a secret that changes every day, from three things: your network address, the kind of browser you use together with that address, and a random code your browser made up for this site when you first shared. We count against the scrambled codes and note when each was last used. The codes and the secrets are deleted within about two days. They are not stored with any line, and we never store the address itself. Our hosting companies keep their own technical logs, which can include network addresses.</p>
     <h2>Translation</h2>
     <p>If automatic translation is turned on, a shared line is sent to a translation company the first time somebody asks to read it in another language. Only the words and the language are sent. Private lines are never translated.</p>
     <h2>When something breaks</h2>
     <p>The app sends a short note with the kind of error, where in the code it happened and the version. It is written to leave out anything you typed. These notes are deleted after 14 days.</p>
     <h2>How long things are kept</h2>
     <ul>
-      <li>Shared lines stay until you take them back or the reviewer hides them.</li>
-      <li>Declined and hidden lines are deleted after 30 days.</li>
-      <li>Your account and its garden stay until you delete them, from Only mine, in the list. Backups kept by our hosting company, if any, may last a little longer.</li>
+      <li>Shared lines stay until you take them back or they are hidden.</li>
+      <li>Declined and hidden lines are deleted after 30 days. Lines that were held and never decided are declined after 30 days.</li>
+      <li>Your account and its garden stay until you delete them, from Mine, in My list. Backups kept by our hosting company, if any, may last a little longer.</li>
     </ul>
     <h2>Who helps us run it</h2>
-    <p>The app’s pages are served by GitHub. The server and database are run by Supabase, in Mumbai, India. Google handles signing in, if you use it. There are no advertisements, no tracking and no cookies of ours.</p>
+    <p>The app’s pages are served by GitHub. The server and database are run by Supabase, in Mumbai, India. Shared lines are checked through OpenRouter, as described above. Google handles signing in, if you use it. There are no advertisements, no tracking and no cookies of ours.</p>
     <p><a href="./">Back to Mazeed</a> <span aria-hidden="true">&nbsp;</span> <a href="terms.html">Terms</a></p>
   </main>
   <script type="module" src="/src/pages/words.ts"></script>

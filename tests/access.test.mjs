@@ -1,9 +1,9 @@
 // Who can do what: a visitor, an author, a signed-in person, another signed-in person, and the reviewer.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { visitor, person, share, decide, secret, sql, clean, wait, URL_, KEY } from './local.mjs';
+import { visitor, person, share, decide, secret, sql, clean, checker, wait, URL_, KEY } from './local.mjs';
 let V, A, B, R; const denied = (r, what) => assert.ok(r.error && /42501|PGRST(106|202|205)/.test(r.error.code), `${what}: expected to be refused, got ${JSON.stringify(r.error ?? r.data)}`);
-before(async () => { clean(); V = visitor(); [A, B, R] = await Promise.all([person(), person(), person(true)]);
+before(async () => { clean(); checker(false); V = visitor(); [A, B, R] = await Promise.all([person(), person(), person(true)]);
   // Realtime wakes on its first listener, and may miss what is said in its first second. The app looks again for that reason.
   const L = visitor(); await new Promise((r) => L.channel('garden', { config: { private: true } }).subscribe((x) => x === 'SUBSCRIBED' && r())); await wait(2500); await L.removeAllChannels(); });
 after(() => clean());
@@ -22,12 +22,13 @@ test('nobody writes to the public tables directly, not even signed in or reviewi
   }
 });
 test('the private tables cannot be reached at all', async () => {
-  for (const c of [V, A.c, R.c]) { for (const t of ['submissions', 'reports', 'rates', 'salts', 'reviewers', 'words', 'errors', 'translation_use']) { denied(await c.schema('private').from(t).select('*'), t); denied(await c.from(t).select('*'), t); } denied(await c.schema('private').rpc('is_reviewer'), 'private function'); }
+  for (const c of [V, A.c, R.c]) { for (const t of ['submissions', 'reports', 'rates', 'salts', 'reviewers', 'words', 'errors', 'translation_use', 'limits', 'settings', 'check_use', 'check_health']) { denied(await c.schema('private').from(t).select('*'), t); denied(await c.from(t).select('*'), t); } denied(await c.schema('private').rpc('is_reviewer'), 'private function'); }
 });
 test('only the reviewer can review, and only the server can translate', async () => {
   const s = await share(V, 'something waiting for review');
   for (const c of [V, A.c]) { denied(await c.rpc('review_list', { p_show: 'waiting' }), 'list'); denied(await c.rpc('review_decide', { p_id: s.id, p_do: 'up' }), 'decide'); denied(await c.rpc('review_problems'), 'problems'); }
   for (const c of [V, A.c, R.c]) { denied(await c.rpc('translation_begin', { p_line: s.id, p_lang: 'en', p_ip: 'x', p_month_limit: 1 }), 'begin'); denied(await c.rpc('translation_save', { p_line: s.id, p_lang: 'en', p_text: 'x', p_provider: 'x' }), 'save'); }
+  for (const c of [V, A.c, R.c]) { denied(await c.rpc('check_claim', { p_first: null, p_max: 5, p_calls: 100, p_cost: 1 }), 'claim'); denied(await c.rpc('check_save', { p_id: s.id, p_redo: 0, p_verdict: 'approve', p_why: null, p_calls: 1, p_cost: 0 }), 'verdict'); denied(await c.rpc('check_note', { p_state: 'on' }), 'note'); }
   denied(await V.rpc('forget_me'), 'forget'); const l = await R.c.rpc('review_list', { p_show: 'waiting' }); assert.ok(l.data.items.some((i) => i.id === s.id));
   assert.ok(!JSON.stringify(l.data).match(/key|hash|source/), 'the reviewer sees no trace of who wrote it');
 });
@@ -62,7 +63,7 @@ test('nobody can open an account with an email address, only with Google', async
 test('two lines from one person cannot be told apart from two people’s', async () => {
   const a = await share(V, 'first of two from one hand'), b = await share(V, 'second of two from one hand'); for (const s of [a, b]) await decide(R, s.id, 'up');
   const row = sql(`select row_to_json(s) from private.submissions s where id in ('${a.id}','${b.id}')`).split('\n').map((x) => JSON.parse(x)), same = Object.keys(row[0]).filter((k) => JSON.stringify(row[0][k]) === JSON.stringify(row[1][k]));
-  assert.deepEqual(same.sort(), ['created_on', 'decided_on', 'flags', 'lang', 'parent', 'reply', 'status'], 'only the day, language and state are alike');
+  assert.deepEqual(same.sort(), ['bad', 'created_on', 'decided_by', 'decided_on', 'flags', 'held', 'kept', 'lang', 'next_check', 'parent', 'redo', 'reply', 'status', 'tries', 'why'], 'only the day, language and state are alike');
   assert.equal(sql(`select count(*) from information_schema.columns where table_schema='private' and table_name in ('submissions','reports') and column_name ~ 'ip|source|user|device'`), '0');
 });
 test('me too works across people and never becomes a number', async () => {
@@ -81,6 +82,6 @@ test('an approved line arrives live, a hidden one leaves live, and visitors cann
 });
 test('every table has row level security', () => { assert.equal(sql(`select string_agg(relname, ',') from pg_class c join pg_namespace n on n.oid=c.relnamespace where nspname in ('public','private') and relkind in ('r','p') and not relrowsecurity`), ''); });
 test('the only doors a visitor has are the ones meant for visitors', () => {
-  assert.equal(sql(`select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where nspname='public' and has_function_privilege('anon', p.oid, 'execute')`), 'line_status,log_error,remind,report_line,submit_line,take_back');
-  assert.equal(sql(`select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where nspname='private' and has_function_privilege('anon', p.oid, 'execute')`), 'line_status,log_error,remind,report_line,submit_line,take_back');
+  assert.equal(sql(`select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where nspname='public' and has_function_privilege('anon', p.oid, 'execute')`), 'begin_write,line_status,log_error,remind,report_line,submit_line,take_back');
+  assert.equal(sql(`select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where nspname='private' and has_function_privilege('anon', p.oid, 'execute')`), 'begin_write,line_status,log_error,remind,report_line,submit_line,take_back');
 });

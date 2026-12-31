@@ -13,7 +13,7 @@
   <main id="main">
     <form id="door" hidden>
       <h1>Review</h1>
-      <p>This page is for the person who reads each line before it is shared.</p>
+      <p>This page is a backup. Lines are checked automatically; here you can look at what was held or reported, and hide or bring back anything.</p>
       <input type="text" name="username" value="reviewer" autocomplete="username" hidden>
       <label for="pw">Password</label>
       <input id="pw" type="password" autocomplete="current-password" required>
@@ -25,6 +25,7 @@
       <nav id="tabs" aria-label="Which lines">
         <button type="button" data-show="waiting">Waiting</button><button type="button" data-show="reported">Reported</button><button type="button" data-show="up">Shared</button><button type="button" data-show="hidden">Hidden</button><button type="button" data-show="declined">Declined</button><button type="button" data-show="problems">Problems</button>
       </nav>
+      <p id="health" class="fine" role="status"></p>
       <p id="hint" class="fine"></p>
       <label id="find-row" hidden><span class="sr">Find words</span><input id="find" type="search" placeholder="Find words in a line"></label>
       <ul id="items" role="list"></ul>

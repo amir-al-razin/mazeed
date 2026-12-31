@@ -1,6 +1,6 @@
 # Mazeed
 
-A shared gratitude garden. People write one thing they are grateful to Allah for; the words gather into a small light that becomes a flower in a meadow and a star in the sky above it. They can keep it to themselves or share it without a name. A person reads every shared line before others can.
+A shared gratitude garden. People write one thing they are grateful to Allah for; the words gather into a small light that becomes a flower in a meadow and a star in the sky above it. They can keep it to themselves or share it without a name. An AI model checks every shared line before others can read it.
 
 Live: https://amir-al-razin.github.io/mazeed/
 
@@ -29,7 +29,7 @@ Add these to the live address or the local one. They can be combined with `&`.
 | `?garden=empty`, `5`, `50`, `500` | While developing only: Mine, with nothing or that many made-up lines from `tests/samples.ts` |
 | `?quality=0` to `4` | A fixed drawing quality, full to lightest. Otherwise it adapts to the device |
 
-The two `garden` addresses use temporary entries and never touch what you wrote. To start over, clear this site's storage. Earlier versions are git tags: `v1-album-garden`, `v2-on-device`, `v3-calm`.
+The two `garden` addresses use temporary entries and never touch what you wrote. To start over, clear this site's storage. Earlier versions are git tags: `v1-album-garden`, `v2-on-device`, `v3-calm`, `v4-previews`.
 
 ## Direction
 
@@ -45,12 +45,15 @@ Three studies were compared on a 390px screen first (`shots/studies`): the meado
 
 ## The server
 
-`supabase/` has all of it: one migration, one function, the settings.
+`supabase/` has all of it: the migrations, two functions, the settings.
 
 - `public` holds only what anyone may read: `lines` and `translations`, plus `garden`, where a signed-in person reaches their own rows alone. Everything else is in `private`, which the API does not expose: what is waiting, flags, reports, reviewers, limits.
 - Visitors act through a few functions: share, ask what became of a line, take it back, me too, report. Review functions check the reviewers' table every time.
 - Every shared line has its own random key, kept on the writer's device and hashed on the server. Nothing ties two lines to one person.
-- Links and contact details are refused. Distress, insults, spam and repeats are flagged for the reviewer. Limits count a hash of the address made with a salt that is thrown away within two days.
+- **Checking.** `submit_line` applies the fixed rules (links, contact details, abuse, repeats, distress), the limits, a signed note of when writing began and a hidden field. What passes waits, and the database wakes `functions/check`, which asks a model through OpenRouter for a strict answer: approve, decline or hold, and why. Any doubt about the answer means the line waits. A job looks every minute for lines still due, so nothing depends on the first call, and lines waiting for a key are found by themselves.
+- The words go to the model as data in a JSON field. Its answer can only be one of a few fixed values, so words that try to instruct it can at worst win themselves an approval. `functions/check/judge.ts` has the instructions, the models and the request, which asks for providers that keep nothing and train on nothing.
+- `src/check.ts` repeats the fixed rules in the browser only to explain them kindly. The server does not rely on it.
+- Limits count a hash of the address made with a salt that is thrown away within two days.
 - Changes arrive on a private Realtime channel that only the database can send to. The page also looks again every few minutes.
 - The garden loads about 44 lines and never holds more than 60. Only real, approved lines are shown. An empty garden says that it is waiting for its first.
 - `functions/translate` is off until a provider and key are set. Google, Azure and Claude are in `providers.ts`; `terms.ts` keeps words of worship out of the machine's hands.
@@ -63,11 +66,15 @@ Three studies were compared on a 390px screen first (`shots/studies`): the meado
 ```sh
 npx supabase start                                   # needs Docker; ports 553xx
 node --test --test-force-exit tests/access.test.mjs  # what a visitor, an author, another user and the reviewer can and cannot do
-node --test --test-force-exit tests/screen.test.mjs  # screening and limits
+node --test --test-force-exit tests/screen.test.mjs  # the fixed rules
+node --test --test-force-exit tests/limits.test.mjs  # limits, bots, reports
+npm run standin                                      # a stand-in for OpenRouter, then in another terminal
+node --test --test-force-exit tests/check.test.mjs   # the check, its failures and retries; see the top of the file
+OPENROUTER_API_KEY=… npm run check:lines             # the labelled lines against the real model; costs a few cents
 npx deno test -A --config supabase/functions/translate/deno.json tests/translate.test.ts
 ```
 
-`shots/s-real1.mjs` to `s-real4.mjs` walk through the app against the local server. `s-hosted.mjs` does it against the published one and takes back what it wrote, without publishing it. `MAZEED_HOSTED=<ref>` points the first two at a hosted project, and they refuse unless it is empty.
+`shots/s-real1.mjs` to `s-real4.mjs` walk through the app against the local server. `s-check.mjs` walks through writing, waiting, being declined and trying again. `s-hosted.mjs` does it against the published one and takes back what it wrote, without publishing it. `MAZEED_HOSTED=<ref>` points the first two at a hosted project, and they refuse unless it is empty.
 
 ## The verse
 
@@ -90,6 +97,7 @@ Qur'an 14:7, quoted in part: لَئِن شَكَرْتُمْ لَأَزِيدَ�
 | `src/world/meadow.ts`, `flowers.ts`, `heavens.ts`, `stars.ts` | What is drawn |
 | `src/previews.ts` | Which lines show themselves, where and for how long |
 | `src/main.ts` | Flow, the open line, arrivals, writing, list |
+| `src/check.ts` | The rules explained while writing |
 | `src/server.ts`, `src/shares.ts`, `src/sync.ts` | The server, shared lines and their keys, the optional account |
 | `src/pages/review.ts` | The review page |
 | `src/ritual.ts` | Words becoming a light |

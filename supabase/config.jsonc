@@ -46,5 +46,5 @@
   },
   "edge_runtime": { "enabled": true, "policy": "per_worker", "inspector_port": 55383, "deno_version": 2 },
   // Visitors have no account, so there is no token to check. The function guards itself.
-  "functions": { "translate": { "verify_jwt": false } }
+  "functions": { "translate": { "verify_jwt": false }, "check": { "verify_jwt": false } }
 }

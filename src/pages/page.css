@@ -16,3 +16,4 @@ html:has(.page), .page { height: auto; overflow: auto; overscroll-behavior: auto
 #toast { position: fixed; inset: auto 0 0; display: flex; justify-content: space-between; align-items: center; min-height: 0; background: #173443; padding: 0 20px; z-index: 5; } #toast:not(:empty) { min-height: calc(60px + var(--sb)); padding-bottom: var(--sb); } #toast .quiet { color: var(--light); font-weight: 500; }
 @media (min-width: 700px) { #toast { justify-content: center; gap: 24px; } }
 .page .word textarea { min-height: 88px; } #items li:focus { outline: none; }
+#health { margin-bottom: 8px; } #find-row { margin-top: 12px; }

@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:lines": "deno run -A tests/lines/run.ts",
+    "standin": "node tests/standin.mjs",
+    "test": "node --test --test-force-exit --test-concurrency=1 tests/access.test.mjs tests/screen.test.mjs tests/limits.test.mjs tests/check.test.mjs"
   },
   "devDependencies": {
     "@types/three": "^0.188.0",

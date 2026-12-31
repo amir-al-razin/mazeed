@@ -19,7 +19,7 @@ export const p = {
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }] });
     if (this.s) await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: this.s }); this.s = clock ? (await cdp('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK })).identifier : null;
     await cdp('Page.navigate', { url: (process.env.BASE || 'http://localhost:5199/') + url });
-    for (let i = 0; i < 80; i++) { await sleep(60); try { if (await this.eval(`location.href.startsWith('http')&&document.readyState==='complete'&&(!!window.mz||location.port!=='5199')&&document.fonts.ready.then(()=>true)`)) return; } catch {} }
+    for (let i = 0; i < 80; i++) { await sleep(60); try { if (await this.eval(`location.href.startsWith('http')&&document.readyState==='complete'&&(!!window.mz||location.port!=='5199'||/\\.html$/.test(location.pathname))&&document.fonts.ready.then(()=>true)`)) return; } catch {} }
     throw new Error('page did not load');
   },
   async eval(js) { const r = await cdp('Runtime.evaluate', { expression: js, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || 'eval'); return r.result.value; },

@@ -11,6 +11,7 @@ import * as server from './server';
 import * as shares from './shares';
 import * as sync from './sync';
 import { connected, type Line } from './server';
+import { gently, trouble } from './check';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const q = new URLSearchParams(location.search), root = document.documentElement, body = document.body;
@@ -75,7 +76,7 @@ const measure = () => {
   if (W) W.shiftTo = busy || cap.classList.contains('on') ? -W.h * 0.215 : verse && W.h > 480 ? -W.h * (W.h < 640 ? 0.2 : 0.1) : 0; const b = cap.querySelector<HTMLElement>('.body'); if (!b) return;
   const long = b.scrollHeight > b.clientHeight + 4; b.classList.toggle('long', long); if (long) { b.tabIndex = 0; b.setAttribute('role', 'group'); b.setAttribute('aria-label', 'The words'); } else b.removeAttribute('tabindex');
 };
-function hideCap() { if (!cap.classList.contains('on')) return; const a = document.activeElement, had = cap.contains(a) || nav.contains(a) || a === shut; reading(false); open = null; if (W) W.lit = null; measure(); labels(); if (had) gl.focus({ preventScroll: true }); }
+function hideCap() { if (!cap.classList.contains('on')) return; const was = open; const a = document.activeElement, had = cap.contains(a) || nav.contains(a) || a === shut; reading(false); open = null; if (W) W.lit = null; measure(); labels(); if (had) gl.focus({ preventScroll: true }); if (was?.mine && view === 'shared' && !busy && !shares.standing(was.id)) drop(was); }
 /** Close it, and step back to where several can be seen. */
 function closeLine() { const n = open; halt(); hideCap(); if (n && W && !busy) W.go((here_().length <= 12 && W.vista(() => 1, room())) || W.rest(n), 1500); }
 const hasMine = (p: { text: string }) => load().some((e) => e.text === p.text);
@@ -87,11 +88,13 @@ function read(n: Node, o: { note?: string; stay?: boolean; focus?: boolean; walk
   halt(); settleIn(); if (++reads % 5 === 0) roll(); if (!o.walked && path[pathAt] !== n.id) { path = [...path.slice(0, pathAt + 1), n.id].slice(-200); pathAt = path.length - 1; }
   const s = tell(n, measure), b = el('div', 'body'), acts = $('acts'); b.append(s.orig); if (s.toggle) b.append(s.toggle); if (s.tr) b.append(s.tr);
   const note = o.note ?? (n.mine && n.date ? [day(n.date), shares.fate({ id: n.id, shared: n.shared })].filter(Boolean).join('. ') : ''); if (note) b.append(el('p', 'note', note)); acts.replaceChildren();
-  if (!n.mine) { const m = el('button', 'plate metoo', hasMine(n) ? 'In yours too' : 'Me too'); m.type = 'button'; m.disabled = hasMine(n); m.onclick = () => meToo(n, m); acts.append(m); }
+  if (!n.mine) { const m = el('button', 'plate metoo', hasMine(n) ? 'In yours too' : 'Me too'); m.type = 'button'; m.disabled = hasMine(n); m.onclick = () => meToo(n, m); acts.append(m); } else again(n);
   open = n; seen(n); $('report').hidden = !n.line; reading(true); cap.replaceChildren(b); $('prev').hidden = $('next').hidden = here_().length < 2; P?.clear(); measure(); document.fonts.ready.then(() => open === n && measure());
   if (W) { W.lit = n.id; if (!o.stay) W.go(W.to(n, 0.8), 2200); }
   if (o.focus) setTimeout(() => ($('next').hidden ? shut : $('next')).focus({ preventScroll: true }), 80); labels(); say(n.text);
 }
+/** A line that was turned down can be changed and tried again, from wherever it is read. */
+function again(n: Node) { const e = shares.retry(n.id) ? load().find((o) => o.id === n.id) : null; if (!e || $('acts').querySelector('.again')) return; const b = el('button', 'plate again', 'Change and try again'); b.type = 'button'; b.onclick = () => openWrite(e, undefined, true); $('acts').replaceChildren(b); }
 const here_ = () => (W?.nodes ?? []).filter((n) => !n.gone);
 function step(by: 1 | -1) {
   if (!W || busy) return; let i = pathAt + by; while (path[i] && (!W.get(path[i]) || W.get(path[i])!.gone)) i += by; const known = path[i] ? W.get(path[i]) : null; if (known) { pathAt = i; read(known, { walked: true }); return; }
@@ -124,7 +127,7 @@ const box = (e: Element) => { const r = e.getBoundingClientRect(); return { x: r
 let kept: { x: number; y: number; w: number; h: number }[] = [], keptAt = 0;
 /** What the previews must leave clear. Looked up a few times a second, not every frame. */
 const blocked = () => { const now = performance.now(); if (now - keptAt > 200) { keptAt = now; kept = [$('dock'), $('top'), $('where'), $('empty'), $('net'), $('hint'), ...(verse ? [...$('opening').querySelectorAll('.ayah, .meaning, .cite, .lede')] : [])].map(box).filter((b) => b.w && b.h); kept.push({ x: 0, y: innerHeight - 132, w: innerWidth, h: 60 }); } return kept; };
-const mark = (n: Node) => (n.new ? 'Just arrived' : n.mine && view === 'shared' ? (['waiting', 'sending'].includes(shares.shareOf(n.id)?.state ?? '') ? 'Yours, waiting to be read' : 'Yours') : n.mine && n.fromOther ? 'You said me too' : '');
+const mark = (n: Node) => (n.new ? 'Just arrived' : n.mine && view === 'shared' ? (['waiting', 'sending'].includes(shares.shareOf(n.id)?.state ?? '') ? shares.shareOf(n.id)?.care || shares.shareOf(n.id)?.held ? 'Yours, only you see it' : 'Yours, being checked' : 'Yours') : n.mine && shares.retry(n.id) ? 'Not shared. Tap to see why' : n.mine && n.fromOther ? 'You said me too' : '');
 
 // ---------- arrivals: only ever in the world ----------
 function growFrom(src: Node, n: Node) { n.g = 0; n.delay = 4.2; n.rate = 1 / 7; put(n, src, false); src.gave = Math.max(src.gave, 1); return n; }
@@ -141,7 +144,16 @@ const arrivals = {
 async function tend() {
   if (!connected) return; const ids = await shares.catchUp(); if (!ids.length) return;
   for (const id of ids) if (!shares.standing(id)) { const n = here().find((o) => o.id === id); if (n && n !== open) drop(n); } if (dL.open && view === 'mine') fillList();
+  for (const id of ids) heard(id);
 }
+/** Something was decided about a line of theirs: say so where they are looking, or quietly at the edge. */
+async function heard(id: string) {
+  while (busy) await wait(300); const s = shares.shareOf(id); if (!s) return; const no = s.state === 'declined' && !s.care, up = s.state === 'up', e = load().find((o) => o.id === id);
+  if (open?.id === id && e) { const p = cap.querySelector('.note'), t = up && !s.reminded ? 'It is in the garden now. Everyone can read it, without your name.' : shares.fate(e); if (p && p.textContent !== t) { p.textContent = t; again(open); measure(); say(t); } }
+  else if (no && !dL.open) { $('net').textContent = 'One of your lines was not shared. Open Mine to see why.'; hint(); setTimeout(net, 9000); }
+}
+/** Most lines are decided within seconds, so ask often at first and then leave it to the usual rounds. */
+async function follow(id: string) { for (const s of [2, 2, 3, 4, 5, 8, 12, 20, 30, 60]) { await wait(s * 1000); if (shares.settled(id)) return; if (!document.hidden) await tend(); } }
 /** Live messages can be missed: a phone that slept, a connection that dropped. So now and then, look again. */
 async function freshen() {
   if (!connected || reach !== 'yes' || document.hidden) return; const ids = here().filter((n) => n.line && !n.gone).map((n) => n.id), [ok, f] = await Promise.all([ids.length ? server.still(ids) : null, server.fresh(10)]);
@@ -203,35 +215,41 @@ const dress = () => {
 };
 Lsel.onchange = () => { const b = bare(); writeLang = Lsel.value; flag.set('lang', writeLang); if (b) T.value = ''; dress(); T.focus(); T.setSelectionRange(T.value.length, T.value.length); };
 T.oninput = () => { T.value = T.value.replace(/\n+/g, ' '); $('w-err').textContent = ''; T.removeAttribute('aria-invalid'); dress(); };
-T.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $<HTMLFormElement>('w-form').requestSubmit(); } };
-const who = () => (document.querySelector('input[name=who]:checked') as HTMLInputElement).value;
-const whoNote = () => { $('w-err').textContent = ''; if (!editing) $('w-go').textContent = who() === 'shared' ? 'Plant it for everyone' : 'Plant it, only for me'; $('w-note').textContent = who() === 'shared' ? (connected ? 'A person reads each shared line before others can see it. Leave out names, places and contact details.' : 'This copy is not connected to the shared garden, so nothing leaves this device.') : sync.account ? 'Only you can read it, here and on your other devices.' : 'It stays on this device, where only you can read it.'; };
-document.querySelectorAll('input[name=who]').forEach((i) => ((i as HTMLInputElement).onchange = whoNote));
-function openWrite(edit: Entry | null = null, from?: string) {
-  if (busy) return; halt(); settleIn(); editing = edit; reminder = from; if (!edit) hideCap(); T.value = edit ? edit.text : ''; Lsel.value = edit ? edit.lang : writeLang; $('w-title').textContent = edit ? 'Say it in your own words' : 'What are you grateful to Allah for?'; $('w-go').textContent = edit ? 'Keep these words' : 'Plant it, only for me';
-  dW.querySelector('fieldset')!.hidden = !!edit && !from; $('w-err').textContent = ''; (document.querySelector('input[name=who][value=private]') as HTMLInputElement).checked = true; whoNote(); if (edit && !from) $('w-note').textContent = edit.fromOther ? 'This changes your own line. The one that reminded you stays as it is.' : shares.shareOf(edit.id) ? 'This changes your own copy. The shared one stays as you wrote it, until you take it back.' : 'This changes your own line.';
-  dW.showModal(); dress(); T.focus(); if (edit) T.select(); else T.setSelectionRange(T.value.length, T.value.length);
+// The return key only puts the keyboard away. Sharing is always a press on the button that says so.
+T.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (matchMedia('(pointer: coarse)').matches) T.blur(); else $($('w-share').hidden ? 'w-keep' : 'w-share').focus(); } };
+const label = (id: string, big: string, small: string) => { const b = $(id); b.querySelector('span')!.textContent = big; b.querySelector('small')!.textContent = small; };
+let trying = false;
+/** Two buttons, chosen afresh every time: nothing is preselected and nothing is remembered, so nothing private can go out by habit. */
+function openWrite(edit: Entry | null = null, from?: string, again = false) {
+  if (busy) return; halt(); settleIn(); editing = edit; reminder = from; trying = again; if (!edit) hideCap(); server.begin(); T.value = edit ? edit.text : ''; $<HTMLInputElement>('w-more').value = ''; Lsel.value = edit ? edit.lang : writeLang; const both = connected && (!edit || !!from || again);
+  $('w-title').textContent = again ? 'Say it another way' : edit ? 'Say it in your own words' : 'What are you grateful to Allah for?'; $('w-err').textContent = ''; T.removeAttribute('aria-invalid'); $('w-share').hidden = !both; $('w-two').classList.toggle('one', !both); $('w-keep').className = both ? 'line' : 'solid';
+  label('w-share', 'Share with everyone', 'Without your name'); label('w-keep', edit && !both ? 'Keep these words' : 'Only for me', sync.account ? 'Kept in your account' : 'Stays on this device');
+  $('w-note').textContent = both ? 'Anyone can read a shared line. It is checked before it appears. Leave out full names and contact details.' : !edit ? 'This copy is not connected to the shared garden, so nothing leaves this device.' : edit.fromOther ? 'This changes your own line. The one that reminded you stays as it is.' : shares.shareOf(edit.id) ? 'This changes your own copy. The shared one stays as you wrote it, until you take it back.' : 'This changes your own line.';
+  dW.showModal(); dress(); T.focus(); if (edit && !again) T.select(); else T.setSelectionRange(T.value.length, T.value.length);
 }
 $('write').onclick = () => openWrite();
-const REFUSED: Record<string, string> = { link: 'Shared lines cannot hold links. Take it out, or keep this one private.', contact: 'Shared lines cannot hold phone numbers, addresses or account names. Take it out, or keep this one private.', slow: 'Many lines have come from your connection just now. Keep this one private, or share it a little later.', other: 'This line could not be shared. You can keep it private.' };
 const refuse = (t: string) => { $('w-err').textContent = t; T.setAttribute('aria-invalid', 'true'); T.focus(); };
+/** What stands in the way of sharing, in words, or nothing. */
+const hurdle = (r: shares.Sent | null) => (r && typeof r === 'object' ? gently(r.why, r.wait) : '');
 let sending = false;
 /** Shared lines are offered to the server first, so a problem is said while the words are still in hand. */
 async function offer(e: Entry, parent?: string): Promise<shares.Sent | null> {
-  if (!connected) return 'sent'; sending = true; const go = $<HTMLButtonElement>('w-go'), was = go.textContent!; go.textContent = 'Sending'; go.setAttribute('aria-disabled', 'true'); const r = await shares.send(e, parent); go.textContent = was; go.removeAttribute('aria-disabled'); sending = false; return r;
+  if (!connected) return 'sent'; sending = true; const trap = $<HTMLInputElement>('w-more'); label('w-share', 'Sending', 'One moment'); $('w-share').setAttribute('aria-disabled', 'true'); $('w-keep').setAttribute('aria-disabled', 'true');
+  const r = await shares.send(e, parent, trap.value); trap.value = ''; label('w-share', 'Share with everyone', 'Without your name'); $('w-share').removeAttribute('aria-disabled'); $('w-keep').removeAttribute('aria-disabled'); sending = false; return r;
 }
 $<HTMLFormElement>('w-form').onsubmit = async (ev) => {
-  ev.preventDefault(); if (sending) return; const text = T.value.trim().replace(/\s+/g, ' '); if (bare()) return refuse('Write a few words first'); const lang = detect(text, Lsel.value), share = who() === 'shared' && !dW.querySelector('fieldset')!.hidden;
+  ev.preventDefault(); const by = ev.submitter?.id; if (sending || (by !== 'w-share' && by !== 'w-keep')) return; const text = T.value.trim().replace(/\s+/g, ' '), share = by === 'w-share'; if (bare()) return refuse('Write a few words first'); const lang = detect(text, Lsel.value);
+  if (share) { const t = trouble(text); if (t) return refuse(gently(t)); }
   if (editing) {
-    const was = editing, e: Entry = { ...was, text, lang, shared: was.shared || share }; if (share) { const r = await offer(e, reminder); if (r && REFUSED[r]) return refuse(REFUSED[r]); }
+    const was = editing, e: Entry = { ...was, text, lang, shared: share || (was.shared && !trying) }; if (share) { const no = hurdle(await offer(e, reminder)); if (!dW.open) return void shares.withdraw(e.id); if (no) return refuse(no); }
     save(load().map((o) => (o.id === was.id ? e : o))); dW.close(); let n: Node | undefined; for (const o of [...(W?.nodes ?? []), ...shared.nodes]) if (o.id === was.id || o.id === 'k' + was.id) { o.text = text; o.lang = lang; o.shared = e.shared; if (W?.nodes.includes(o)) n = o; }
-    if (n) read(n, { note: share ? shareNote(e) : 'These are your words now' }); else if (!W) showList(); return;
+    if (n) read(n, { note: share ? shareNote(e) : 'These are your words now' }); else if (!W) showList(); if (share) follow(e.id); return;
   }
   const h = hash(text + Date.now()), e: Entry = { id: newId(), text, lang, date: Date.now(), shared: share, fromOther: false, species: 'k' + (h % 37), hue: (h >>> 7) % HUES, seed: h };
-  if (share) { const r = await offer(e); if (!dW.open) return void shares.withdraw(e.id); if (r && REFUSED[r]) return refuse(REFUSED[r]); }
-  plantLine(e);
+  if (share) { const r = await offer(e); if (!dW.open) return void shares.withdraw(e.id); const no = hurdle(r); if (no) return refuse(no); }
+  plantLine(e); if (share) follow(e.id);
 };
-const shareNote = (e: Entry) => { const s = shares.shareOf(e.id); return !connected ? 'Kept on this device. This copy is not connected to the shared garden.' : s?.care ? shares.CARE : s?.state === 'sending' ? 'You seem to be offline. Your line is safe on this device, and will be sent when you are back.' : 'Your line is safe. Others will see it here once a person has read it. You can see it now, here and in Mine.'; };
+const shareNote = (e: Entry) => { const s = shares.shareOf(e.id); return !connected ? 'Kept on this device. This copy is not connected to the shared garden.' : s?.care ? shares.CARE : s?.state === 'sending' ? 'You seem to be offline. Your line is safe on this device, and will be sent when you are back.' : s?.state === 'up' ? 'It is in the garden now. Everyone can read it, without your name.' : 'Your line is safe. It is being checked, and then others can see it here. You can see it now, here and in Mine.'; };
 async function plantLine(e: Entry) {
   const { text, shared: share } = e; writeLang = Lsel.value; flag.set('lang', writeLang); const note = share ? shareNote(e) : sync.account ? 'Kept in your garden, where only you can read it' : 'Kept on this device, where only you can read it';
   // Mirror the textarea so each letter can be measured where it stands.
@@ -262,7 +280,7 @@ function fillList() {
     if (s.toggle) acts.append(s.toggle);
     if (p.line) { const b = el('button', 'quiet dim', 'Report'); b.type = 'button'; b.onclick = () => openReport(p, li); acts.append(b); }
     if (e) {
-      acts.prepend(el('span', 'cap-s', day(e.date))); const f = shares.fate(e) || (e.fromOther ? 'Somebody else’s words that you said me too to' : ''); if (f) li.append(el('p', 'note', f)); const ed = el('button', 'quiet', 'Edit'); ed.type = 'button'; ed.onclick = () => { dL.close(); openWrite(load().find((o) => o.id === e.id)!); }; acts.append(ed);
+      acts.prepend(el('span', 'cap-s', day(e.date))); const f = shares.fate(e) || (e.fromOther ? 'Somebody else’s words that you said me too to' : ''); if (f) li.append(el('p', 'note', f)); const no = shares.retry(e.id), ed = el('button', 'quiet', no ? 'Change and try again' : 'Edit'); ed.type = 'button'; ed.onclick = () => { dL.close(); openWrite(load().find((o) => o.id === e.id)!, undefined, no); }; acts.append(ed);
       if (shares.shareOf(e.id) && shares.standing(e.id)) { const st = el('button', 'quiet', 'Stop sharing'); st.type = 'button'; st.onclick = async () => { save(load().map((o) => (o.id === e.id ? { ...o, shared: false } : o))); const n = here().find((o) => o.id === e.id); if (n) drop(n); st.textContent = (await shares.withdraw(e.id)) ? 'No longer shared' : 'It will be taken back when you are online'; st.setAttribute('aria-disabled', 'true'); st.onclick = null; li.querySelector('.note')?.remove(); }; acts.append(st); }
       const rm = el('button', 'quiet', 'Remove'); rm.type = 'button'; rm.onblur = () => { delete rm.dataset.sure; rm.textContent = 'Remove'; };
       rm.onclick = () => { if (!rm.dataset.sure) { rm.dataset.sure = '1'; rm.textContent = 'Remove for good?'; return; } shares.withdraw(e.id); save(load().filter((o) => o.id !== e.id)); shared.nodes = shared.nodes.filter((o) => o.id !== e.id && o.id !== 'k' + e.id); shared.threads = shared.threads.filter((t) => t.to.id !== 'k' + e.id); hideCap(); if (W && view === 'mine') { W.load(mineNodes(), []); W.scope = scopeOf(); } labels(); const nx = (li.nextElementSibling ?? li.previousElementSibling)?.querySelector('button') as HTMLElement | null; li.remove(); if (nx) nx.focus(); else dL.close(); }; acts.append(rm);
@@ -279,8 +297,8 @@ function openReport(n: Node, li: HTMLElement | null = null) { about = n; aboutLi
 $('report').onclick = () => { closeMenu(); if (open?.line) openReport(open); };
 $<HTMLFormElement>('r-form').onsubmit = async (ev) => {
   ev.preventDefault(); const why = (dR.querySelector('input[name=why]:checked') as HTMLInputElement | null)?.value, n = about; if (!n) return; if (!why) { $('r-err').textContent = 'Choose what is wrong'; return; }
-  const go = $('r-go'); go.textContent = 'Sending'; const r = await server.report(n.id, why); go.textContent = 'Send to the reviewer'; if (!r?.ok) { $('r-err').textContent = 'That could not be sent just now. Please try again.'; return; }
-  dR.close(); if (why !== 'translation') { reported.push(n.id); flag.set('reported', reported.slice(-200).join(',')); if (n === open) hideCap(); drop(n); aboutLi?.remove(); } $('net').textContent = 'Thank you. A person will look at it.'; setTimeout(net, 6000);
+  const go = $('r-go'); go.textContent = 'Sending'; const r = await server.report(n.id, why); go.textContent = 'Send the report'; if (!r?.ok) { $('r-err').textContent = 'That could not be sent just now. Please try again.'; return; }
+  dR.close(); if (why !== 'translation') { reported.push(n.id); flag.set('reported', reported.slice(-200).join(',')); if (n === open) hideCap(); drop(n); aboutLi?.remove(); } $('net').textContent = 'Thank you. We have noted it, and you will not see that line again.'; setTimeout(net, 6000);
 };
 
 // ---------- your garden on your other devices, only if you ask ----------

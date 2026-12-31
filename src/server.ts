@@ -33,8 +33,21 @@ export async function still(ids: string[]): Promise<Set<string> | null> { const 
 
 // ---------- writing ----------
 export const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
-export const submit = (text: string, lang: string, key: string, parent?: string) => rpc<{ ok: boolean; why?: 'link' | 'contact' | 'slow' | 'empty' | 'long' | 'bad'; id?: string; status?: Status; care?: boolean }>('submit_line', { p_text: text, p_lang: lang, p_key: key, p_parent: parent ?? null });
-export const status = (key: string) => rpc<{ id?: string; status: Status; reply?: string | null; reminded?: boolean }>('line_status', { p_key: key });
+export interface Answer { ok: boolean; why?: string; wait?: number; id?: string; status?: Status; care?: boolean }
+/** A signed note of when writing began. Without one, or sooner than a few seconds after it, a line is not taken. Each is good for one line. */
+let begun: { mark: string; at: number } | null = null;
+export async function begin(again = false) { if (!connected || (begun && !again && Date.now() - begun.at < 36e6)) return; const r = await rpc<string>('begin_write', {}); if (typeof r === 'string') begun = { mark: r, at: Date.now() }; }
+/** A code this browser made up for itself, so that one person's limit is not everybody's. The server keeps only a scrambled form, for two days at most. */
+const device = () => { let d = flag.get('device'); if (!d || !/^[0-9a-f]{32}$/.test(d)) flag.set('device', (d = newKey().slice(0, 32))); return d; };
+export async function submit(text: string, lang: string, key: string, parent?: string, trap = ''): Promise<Answer | null> {
+  for (let i = 0; ; i++) {
+    if (!begun) await begin(); const r = await rpc<Answer>('submit_line', { p_text: text, p_lang: lang, p_key: key, p_parent: parent ?? null, p_begun: begun?.mark ?? '', p_device: device(), p_name: trap });
+    if (r?.why !== 'early' || i > 1) { if (r?.ok) { begun = null; } return r?.why === 'early' ? null : r; }
+    // Sent quickly, or from a page that was open since yesterday: take a new note if needed, wait a breath, and send it again.
+    if ((r.wait ?? 4) >= 4) await begin(true); await new Promise((f) => setTimeout(f, ((r.wait ?? 3) + 0.2) * 1000));
+  }
+}
+export const status = (key: string) => rpc<{ id?: string; status: Status; reply?: string | null; reminded?: boolean; why?: string | null; care?: boolean; held?: boolean; slow?: boolean }>('line_status', { p_key: key });
 export const takeBack = (key: string) => rpc<{ ok: boolean }>('take_back', { p_key: key });
 export const remind = (line: string) => rpc('remind', { p_line: line });
 export const report = (line: string, reason: string) => rpc<{ ok: boolean }>('report_line', { p_line: line, p_reason: reason });

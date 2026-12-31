@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs'; import { share, visitor, sql, person, wait } from '../tests/local.mjs';
+import { readFileSync } from 'node:fs'; import { clean, checker, share, visitor, sql, person, wait } from '../tests/local.mjs';
 const D = 'shots/final/real/', ok = (c, t) => console.log(c ? 'ok  ' : 'FAIL', t), pw = readFileSync('/tmp/mazeed-local-reviewer', 'utf8').trim(), phone = { dpr: 2, clock: false, touch: true };
-export default async (p) => {
+export default async (p) => { checker(false); clean();
   const V = visitor(), K = await share(V, 'আজ অনেকদিন পর বাবার সাথে চা খেলাম, আলহামদুলিল্লাহ', 'bn'); await share(V, 'i want to die but the sunrise was kind today'); await share(V, 'SUBSCRIBE to my channel and win'); const G = await share(V, 'alhamdulillah for the smell of rain on hot dust'); await share(V, 'الحمد لله على أول رشفة ماء عند الإفطار', 'ar');
   await p.open('review.html', 390, 844, phone).catch(() => {}); await p.eval(`localStorage.clear()`); await p.cdp('Page.reload'); await wait(1500); await p.shot(D + '20-review-door.png');
   const login = (x) => p.eval(`document.getElementById('pw').value=${JSON.stringify(x)}; document.getElementById('door-go').click()`); await login('not the password at all'); await wait(1200); ok(/not the password/.test(await p.eval(`document.getElementById('door-err').textContent`)), 'a wrong password opens nothing');
