@@ -82,6 +82,6 @@ test('an approved line arrives live, a hidden one leaves live, and visitors cann
 });
 test('every table has row level security', () => { assert.equal(sql(`select string_agg(relname, ',') from pg_class c join pg_namespace n on n.oid=c.relnamespace where nspname in ('public','private') and relkind in ('r','p') and not relrowsecurity`), ''); });
 test('the only doors a visitor has are the ones meant for visitors', () => {
-  assert.equal(sql(`select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where nspname='public' and has_function_privilege('anon', p.oid, 'execute')`), 'begin_write,line_status,log_error,remind,report_line,submit_line,take_back');
-  assert.equal(sql(`select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where nspname='private' and has_function_privilege('anon', p.oid, 'execute')`), 'begin_write,line_status,log_error,remind,report_line,submit_line,take_back');
+  assert.equal(sql(`select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where nspname='public' and has_function_privilege('anon', p.oid, 'execute')`), 'begin_write,line_status,log_error,news_since,remind,report_line,submit_line,take_back');
+  assert.equal(sql(`select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where nspname='private' and has_function_privilege('anon', p.oid, 'execute')`), 'begin_write,line_status,log_error,news_since,remind,report_line,submit_line,take_back');
 });

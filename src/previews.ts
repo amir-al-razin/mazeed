@@ -47,12 +47,16 @@ export class Previews {
       const kept = u.held || u.e.matches(':hover, :focus-visible');
       if (u.n.gone || !s.front || b.x < 4 || b.y < 4 || b.x + b.w > W.w - 4 || b.y + b.h > W.h || boxes.some((o) => hit(o, b, 5)) || no.some((o) => hit(o, b, 2)) || (now > u.till && !kept && !still && this.mayRest(u, now))) this.leave(u, now); else boxes.push(b);
     }
-    if (!ok || still || now < this.nextAt || now < this.lookAt || W.moving) return; this.lookAt = now + 250; if (this.count >= this.limit()) return;
+    if (!ok || still || now < this.nextAt || now < this.lookAt || W.moving) return; this.lookAt = now + 250;
+    if (this.count >= this.limit()) {
+      // Somebody's line has just come: the one that has been up longest makes room for it.
+      const due = this.first.some((i) => { const n = W.get(i); if (!n || n.gone || n.g < 0.4 || this.ups.some((u) => u.n === n)) return false; const s = W.screen(n); return s.front && s.x > 14 && s.x < W.w - 14 && s.y > 90 && s.y < W.h - 60; }), u = due && this.ups.find((x) => !x.off && !x.held && !x.n.new && !x.e.matches(':hover, :focus-visible')); if (u) this.leave(u, now); return;
+    }
     for (const u of this.ups) if (u.off) { const s = W.screen(u.n); boxes.push({ x: s.x + u.dx, y: s.y + u.dy, w: u.w, h: u.h }); }
     this.raise(now, boxes, no);
   }
   private raise(now: number, boxes: Box[], no: Box[]) {
-    const W = this.W, up = new Set(this.ups.map((u) => u.n.id)), seen = W.nodes.filter((n) => !n.gone && n.g > 0.62 && !up.has(n.id) && now - this.shownAt(n) > (this.last.has(n.id) ? (this.few < 5 ? 6500 : 5000) : 0)).map((n) => ({ n, s: W.screen(n) })).filter(({ s }) => s.front && s.x > 14 && s.x < W.w - 14 && s.y > 90 && s.y < W.h - 60);
+    const W = this.W, up = new Set(this.ups.map((u) => u.n.id)), seen = W.nodes.filter((n) => !n.gone && n.g > (n.new ? 0.4 : 0.62) && !up.has(n.id) && now - this.shownAt(n) > (this.last.has(n.id) ? (this.few < 5 ? 6500 : 5000) : 0)).map((n) => ({ n, s: W.screen(n) })).filter(({ s }) => s.front && s.x > 14 && s.x < W.w - 14 && s.y > 90 && s.y < W.h - 60);
     if (!seen.length) return; const heads = W.nodes.filter((n) => !n.gone && W.stands(n)).map((n) => W.screen(n)).filter((s) => s.front);
     // Longest ago first, and a little chance.
     const order = seen.map((c) => ({ ...c, k: this.first.includes(c.n.id) ? -1e9 : this.shownAt(c.n) + Math.random() * 3000 })).sort((a, b) => a.k - b.k).slice(0, 16);

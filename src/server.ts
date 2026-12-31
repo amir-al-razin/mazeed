@@ -3,7 +3,7 @@
  * Without VITE_SUPABASE_URL the app runs on its own, and nothing leaves the device.
  */
 import { flag, isDemo } from './store';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient, RealtimeClient, RealtimeChannel } from '@supabase/supabase-js';
 const URL_ = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '') ?? '', KEY = (import.meta.env.VITE_SUPABASE_KEY as string | undefined) ?? '';
 export const connected = !!(URL_ && KEY) && !isDemo;
 export interface Line { id: string; text: string; lang: string; parent: string | null; place: number; day: string; reminded: boolean }
@@ -66,9 +66,44 @@ export async function translate(line: string, to: string): Promise<string | null
 // ---------- live arrivals and signing in: loaded only when needed ----------
 let made: Promise<SupabaseClient> | null = null;
 export const client = () => (made ??= import('@supabase/supabase-js').then(({ createClient }) => createClient(URL_, KEY, { auth: { flowType: 'pkce', storageKey: 'mazeed.account', detectSessionInUrl: true } })));
-export async function live(on: { new: (l: Line) => void; gone: (id: string) => void; reminded: (id: string) => void; state: (ok: boolean) => void }) {
-  const c = await client();
-  c.channel('garden', { config: { private: true } }).on('broadcast', { event: 'new' }, (m) => on.new(m.payload as Line)).on('broadcast', { event: 'gone' }, (m) => on.gone(m.payload.id)).on('broadcast', { event: 'reminded' }, (m) => on.reminded(m.payload.id)).subscribe((s) => on.state(s === 'SUBSCRIBED'));
+/** What came and went since a mark, for catching up after a sleep or while the live connection is away. null: no answer. */
+export interface News { mark: number; old?: boolean; lines?: Line[]; gone?: string[]; reminded?: string[] }
+export const news = (since: number | null) => rpc<News>('news_since', { p_after: since });
+/** The place where the writer of one line is told to look again. Only whoever holds the key can work it out. */
+async function ownTopic(key: string) { const h = async (b: BufferSource) => new Uint8Array(await crypto.subtle.digest('SHA-256', b)); return 'line:' + Array.from(await h(await h(new TextEncoder().encode(key))), (b) => b.toString(16).padStart(2, '0')).join(''); }
+export interface Hears { new: (l: Line) => void; gone: (id: string) => void; reminded: (id: string) => void; look: (key: string) => void; state: (up: boolean) => void }
+/**
+ * The live connection. There is room for 200 at once on the free plan, so a page nobody is looking at gives its place back,
+ * and a page that is refused steps aside for a while instead of knocking. `up` says whether to rely on it.
+ * It has its own connection without the account, so listening is never tied to who somebody is.
+ */
+export class Live {
+  up = false; private c: RealtimeClient | null = null; private own = new Map<string, RealtimeChannel>(); private keys: string[] = []; private fails = 0; private turn = 0; private timer = 0; private hid = 0;
+  constructor(private on: Hears) {
+    document.addEventListener('visibilitychange', () => { clearTimeout(this.hid); if (document.hidden) { const at = Date.now(); this.hid = window.setTimeout(() => this.stop(), 45000); this.away = at; } else this.wake(Date.now() - this.away > 15000); });
+    addEventListener('offline', () => this.stop()); addEventListener('online', () => this.wake(true)); addEventListener('pagehide', () => this.stop()); addEventListener('pageshow', (e) => { if (e.persisted) this.wake(true); });
+  }
+  private away = 0;
+  /** After a sleep the old connection may look open and be dead, so it is always made anew. */
+  private wake(anew: boolean) { if (anew || !this.c) { this.fails = Math.min(this.fails, 1); this.start(); } }
+  stop() { this.turn++; clearTimeout(this.timer); const c = this.c; this.c = null; this.own.clear(); this.set(false); if (c) { try { c.disconnect(); } catch { /* already gone */ } } }
+  private set(up: boolean) { if (up !== this.up) { this.up = up; this.on.state(up); } }
+  async start() {
+    this.stop(); if (document.hidden || !navigator.onLine) return; const t = this.turn, lib = await import('@supabase/supabase-js').catch(() => null); if (t !== this.turn) return; if (!lib) return this.later();
+    const c = (this.c = new lib.RealtimeClient(URL_.replace(/^http/, 'ws') + '/realtime/v1', { params: { apikey: KEY }, accessToken: async () => KEY, reconnectAfterMs: (n: number) => [1000, 3000, 8000][n - 1] ?? 8000 }));
+    const ch = c.channel('garden', { config: { private: true } }), mine = () => t === this.turn;
+    ch.on('broadcast', { event: 'new' }, (m) => mine() && this.on.new(m.payload as Line)).on('broadcast', { event: 'gone' }, (m) => mine() && this.on.gone(m.payload.id)).on('broadcast', { event: 'reminded' }, (m) => mine() && this.on.reminded(m.payload.id));
+    // Given a while to join, or to come back after a stumble. Then the page looks for itself, and this tries again later.
+    const give = () => { clearTimeout(this.timer); this.timer = window.setTimeout(() => { if (mine() && !this.up) this.later(); }, 15000); };
+    give(); ch.subscribe((s) => { if (!mine()) return; if (s === 'SUBSCRIBED') { clearTimeout(this.timer); this.fails = 0; this.set(true); this.listen(); } else { this.set(false); give(); } });
+  }
+  private later() { this.stop(); const n = Math.min(300, 60 * 2 ** this.fails++) * (0.7 + Math.random() * 0.6); this.timer = window.setTimeout(() => this.start(), n * 1000); }
+  /** Lines of one's own that are still waiting. */
+  watch(keys: string[]) { this.keys = keys.slice(0, 5); this.listen(); }
+  private async listen() {
+    const c = this.c; if (!c || !this.up) return; for (const [k, ch] of [...this.own]) if (!this.keys.includes(k)) { this.own.delete(k); void ch.unsubscribe(); }
+    for (const k of this.keys) { if (this.own.has(k)) continue; const topic = await ownTopic(k); if (c !== this.c || this.own.has(k) || !this.keys.includes(k)) continue; const ch = c.channel(topic, { config: { private: true } }); this.own.set(k, ch); ch.on('broadcast', { event: 'look' }, () => this.on.look(k)).subscribe((s) => { if (s === 'SUBSCRIBED' && this.own.get(k) === ch) this.on.look(k); }); }
+  }
 }
 export const googleReady = async () => connected && !!(await ask<{ external?: { google?: boolean } }>('/auth/v1/settings'))?.external?.google;
 

@@ -29,7 +29,9 @@ const ofEntry = (e: Entry, at: Spot, id = e.id): Node => node({ id, text: e.text
 const ofLine = (l: Line, at: Spot): Node => { const h = hash(l.id); return node({ id: l.id, text: l.text, lang: l.lang, line: true, parent: l.parent ?? undefined, at, kind: h % KINDS, hue: (h >>> 7) % HUES, seed: h, gain: l.reminded ? 1 : 0, gave: l.reminded ? 1 : 0 }); };
 // The shared place lives in the world while it is shown, and is set aside while someone is among their own.
 const inWorld = () => !!W && view === 'shared', here = () => (inWorld() ? W!.nodes : shared.nodes);
-function put(n: Node, from?: Node, grown = true) { if (inWorld()) { if (!W!.get(n.id)) { W!.add(n); if (from) W!.threads.push({ from, to: n, g: grown ? 1 : 0, rate: 1 / 5 }); } } else if (!shared.nodes.some((o) => o.id === n.id)) { shared.nodes.push(n); if (from) shared.threads.push({ from, to: n, g: 1, rate: 0.4 }); } }
+/** Every line this page has held since it opened, so that news heard twice does not bring one back. */
+const known = new Set<string>(); let mark_: number | null = null, live: server.Live | null = null;
+function put(n: Node, from?: Node, grown = true) { if (n.line) known.add(n.id); if (inWorld()) { if (!W!.get(n.id)) { W!.add(n); if (from) W!.threads.push({ from, to: n, g: grown ? 1 : 0, rate: 1 / 5 }); } } else if (!shared.nodes.some((o) => o.id === n.id)) { shared.nodes.push(n); if (from) shared.threads.push({ from, to: n, g: 1, rate: 0.4 }); } }
 function drop(n: Node, rate = 0.5) { plan.forget(n.at); if (inWorld()) { n.gone = true; n.delay = 0; n.rate = rate; } else { shared.nodes = shared.nodes.filter((o) => o !== n); shared.threads = shared.threads.filter((t) => t.from !== n && t.to !== n); } }
 const born = performance.now(), quietly = (n: Node) => { const start = performance.now() - born < 12000; n.g = start ? 0.45 : 0; n.rate = start ? 0.5 : 0.3; n.delay = Math.random() * (start ? 0.5 : 1.6); };
 function ownShared() { for (const e of load().filter((e) => e.shared && shares.standing(e.id))) if (!here().some((o) => o.id === e.id)) put(ofEntry(e, plan.open(7))); }
@@ -47,14 +49,16 @@ const realCount = () => here().filter((n) => n.line && !n.gone).length;
 /** The first few: the newest, then whatever lies along the way. If nothing answers we say so, and try again. */
 let tries = 0;
 async function gather() {
-  if (!connected) { ownShared(); return; } ownShared(); const [f, n] = await Promise.all([server.fresh(10), server.near(34)]);
+  if (!connected) { ownShared(); return; } ownShared(); const [f, n, w] = await Promise.all([server.fresh(10), server.near(34), server.news(null)]); if (w) mark_ = w.mark;
   if (!f || !n) { reach = 'no'; state(); setTimeout(gather, Math.min(20000, 4000 * ++tries)); return; }
   const first = reach === 'unknown' || !realCount(); tries = 0; reach = 'yes'; settle([...f, ...n]); small = n.length < 34; state(); if (first) settleView(); if (!W && dL.open) fillList();
 }
 /** As lines are read, a few new ones come into view and the ones read longest ago let go, so any number can live here. */
 async function roll() {
-  if (rolling || small || reach !== 'yes') return; rolling = true; const l = await server.near(10); rolling = false; if (!l) return; if (l.length < 10) small = true; settle(l);
-  let over = here().filter((n) => n.line && !n.gone).length - FULL; if (over <= 0) return; const old = here().filter((n) => n.line && !n.gone && n !== open && n.id !== W?.lit && !l.some((x) => x.id === n.id)).sort((a, b) => (been.includes(b.id) ? 1 : 0) - (been.includes(a.id) ? 1 : 0) || been.indexOf(a.id) - been.indexOf(b.id));
+  if (rolling || small || reach !== 'yes') return; rolling = true; const l = await server.near(10); rolling = false; if (!l) return; if (l.length < 10) small = true; settle(l); trim(l);
+}
+function trim(l: Line[] = []) {
+  let over = here().filter((n) => n.line && !n.gone).length - FULL; if (over <= 0) return; const old = here().filter((n) => n.line && !n.gone && n !== open && !n.new && n.id !== W?.lit && !l.some((x) => x.id === n.id)).sort((a, b) => (been.includes(b.id) ? 1 : 0) - (been.includes(a.id) ? 1 : 0) || been.indexOf(a.id) - been.indexOf(b.id));
   for (const n of old) { if (over-- <= 0) break; drop(n, 0.25); }
 }
 const mineNodes = () => { const es = load(); return es.map((e, i) => ofEntry(e, spiral(i, es.length))); };
@@ -130,19 +134,26 @@ const blocked = () => { const now = performance.now(); if (now - keptAt > 200) {
 const mark = (n: Node) => (n.new ? 'Just arrived' : n.mine && view === 'shared' ? (['waiting', 'sending'].includes(shares.shareOf(n.id)?.state ?? '') ? shares.shareOf(n.id)?.care || shares.shareOf(n.id)?.held ? 'Yours, only you see it' : 'Yours, being checked' : 'Yours') : n.mine && shares.retry(n.id) ? 'Not shared. Tap to see why' : n.mine && n.fromOther ? 'You said me too' : '');
 
 // ---------- arrivals: only ever in the world ----------
-function growFrom(src: Node, n: Node) { n.g = 0; n.delay = 4.2; n.rate = 1 / 7; put(n, src, false); src.gave = Math.max(src.gave, 1); return n; }
+function growFrom(src: Node, n: Node, delay = 4.2) { n.g = 0; n.delay = delay; n.rate = 1 / 7; put(n, src, false); src.gave = Math.max(src.gave, 1); return n; }
+/** Room for a newcomer where the person is looking now, if there is any; otherwise wherever there is room. */
+function inSight(l: Line): Spot {
+  if (inWorld() && !document.hidden) { const best = W!.ahead(() => { let best: Spot | null = null, bd = 4.2; const top = verse ? room().top : 150; for (let i = 0; i < 120; i++) { const p = { u: Math.random() * 2 - 1, v: Math.random() }, s = W!.screen(ofLine(l, p)); if (!s.front || s.x < 46 || s.x > W!.w - 46 || s.y < top + 20 || s.y > W!.h - 150) continue; const d = Math.min(9, plan.near(p)); if (d > bd) { bd = d; best = p; } if (d >= 9) break; } return best; }); if (best) { plan.used.push(best); return best; } }
+  return plan.open();
+}
 const arrivals = {
   new(l: Line) {
-    if (shares.mineOnServer(l.id)) { tend(); return; } if (here().some((n) => n.id === l.id) || reported.includes(l.id)) return; if (l.text.length > 280) return;
-    const from = here().find((n) => n.id === l.parent && !n.gone), n = ofLine(l, from ? plan.beside(from.at) : plan.open()); if (from) growFrom(from, n); else { n.g = 0; n.delay = 0.5; n.rate = 1 / 7; put(n); } n.new = true; P?.soon(n); if (W && view === 'shared') W.scope = scopeOf(); state(); if (realCount() === 1 && !open) settleView(); if (!W && dL.open && view === 'shared') fillList();
+    if (shares.mineOnServer(l.id)) { tend(shares.keyOf(l.id)); return; } if (known.has(l.id) || here().some((n) => n.id === l.id) || reported.includes(l.id)) return; if (l.text.length > 280) return;
+    const from = here().find((n) => n.id === l.parent && !n.gone), n = ofLine(l, from ? plan.beside(from.at) : inSight(l)); if (from) growFrom(from, n, 2.4); else { n.g = 0; n.delay = 0.2; put(n); } n.rate = 1 / 4.5; n.new = true; P?.soon(n); trim(); idleAt = performance.now(); if (W && view === 'shared') W.scope = scopeOf(); state(); if (realCount() === 1 && !open) settleView(); if (!W && dL.open && view === 'shared') fillList();
   },
-  gone(id: string) { const n = here().find((o) => o.id === id); if (n) { if (n === open) hideCap(); drop(n, 0.8); setTimeout(state, 1500); } if (shares.mineOnServer(id)) tend(); if (!W && dL.open && view === 'shared') fillList(); },
-  reminded(id: string) { const n = here().find((o) => o.id === id); if (n && n.gave < 1) n.gave = 1; },
-  state(ok: boolean) { if (ok && reach === 'no') gather(); },
+  gone(id: string) { known.delete(id); const n = here().find((o) => o.id === id); if (n) { if (n === open) hideCap(); drop(n, 0.5); setTimeout(state, 2300); } if (shares.mineOnServer(id)) tend(shares.keyOf(id)); if (!W && dL.open && view === 'shared') fillList(); },
+  reminded(id: string) { const n = here().find((o) => o.id === id); if (n && n.gave < 1) n.gave = 1; if (shares.mineOnServer(id)) tend(shares.keyOf(id)); },
+  look(key: string) { tend([key]); },
+  /** Connected, perhaps after a while away: ask what was missed meanwhile. */
+  state(ok: boolean) { if (ok) { if (reach === 'no') gather(); else freshen(); } },
 };
 /** See what became of what this person shared, and let the world follow. */
-async function tend() {
-  if (!connected) return; const ids = await shares.catchUp(); if (!ids.length) return;
+async function tend(keys?: string[]) {
+  if (!connected) return; const ids = await shares.catchUp(keys); live?.watch(shares.undecided()); if (!ids.length) return;
   for (const id of ids) if (!shares.standing(id)) { const n = here().find((o) => o.id === id); if (n && n !== open) drop(n); } if (dL.open && view === 'mine') fillList();
   for (const id of ids) heard(id);
 }
@@ -152,11 +163,16 @@ async function heard(id: string) {
   if (open?.id === id && e) { const p = cap.querySelector('.note'), t = up && !s.reminded ? 'It is in the garden now. Everyone can read it, without your name.' : shares.fate(e); if (p && p.textContent !== t) { p.textContent = t; again(open); measure(); say(t); } }
   else if (no && !dL.open) { $('net').textContent = 'One of your lines was not shared. Open Mine to see why.'; hint(); setTimeout(net, 9000); }
 }
-/** Most lines are decided within seconds, so ask often at first and then leave it to the usual rounds. */
-async function follow(id: string) { for (const s of [2, 2, 3, 4, 5, 8, 12, 20, 30, 60]) { await wait(s * 1000); if (shares.settled(id)) return; if (!document.hidden) await tend(); } }
-/** Live messages can be missed: a phone that slept, a connection that dropped. So now and then, look again. */
+/** The server says when something was decided. This only makes sure: seldom while the live connection is up, often at first when it is not. */
+async function follow(id: string) { live?.watch(shares.undecided()); let next = 0; for (const s of [2, 2, 3, 4, 5, 8, 12, 20, 30, 60]) { await wait(s * 1000); if (shares.settled(id)) return; next += s; if (!document.hidden && (!live?.up || next >= 10)) { next = 0; await tend(); } } }
+/** Live messages can be missed: a phone that slept, a connection that dropped, no room on the live channel. Then ask what changed since. */
+let asking = false;
 async function freshen() {
-  if (!connected || reach !== 'yes' || document.hidden) return; const ids = here().filter((n) => n.line && !n.gone).map((n) => n.id), [ok, f] = await Promise.all([ids.length ? server.still(ids) : null, server.fresh(10)]);
+  if (!connected || reach !== 'yes' || document.hidden || asking) return; asking = true; const w = await server.news(mark_).finally(() => (asking = false)); if (!w) return; const first = mark_ === null; mark_ = w.mark;
+  if (w.lines) { for (const id of w.gone ?? []) arrivals.gone(id); for (const id of w.reminded ?? []) arrivals.reminded(id); const l = w.lines.filter((x) => !known.has(x.id)), last = l.slice(-6); if (l.length > 6 && settle(l.slice(0, -6))) state(); last.forEach((x, i) => setTimeout(() => arrivals.new(x), i * 900)); return; }
+  if (!w.old && !first) return;
+  // Away for more than a day: compare everything that is here.
+  const ids = here().filter((n) => n.line && !n.gone).map((n) => n.id), [ok, f] = await Promise.all([ids.length ? server.still(ids) : null, server.fresh(10)]);
   if (ok) for (const id of ids) if (!ok.has(id)) arrivals.gone(id); if (f && settle(f)) state();
 }
 /** Say truthfully what this place holds just now: lines, none yet, or no answer. An unanswered call must never look like an empty garden. */
@@ -170,7 +186,7 @@ function state() {
 }
 /** One quiet sentence about the connection. Nothing blocks, nothing blinks. */
 function net() { const t = !connected || isDemo || !$('empty').hidden ? '' : !navigator.onLine ? 'You are offline. What you write is kept here.' : reach === 'no' ? 'The shared garden is not answering. Trying again.' : reach === 'unknown' && performance.now() > 900 ? 'Gathering what people have shared' : ''; if ($('net').textContent !== t) { $('net').textContent = t; hint(); } }
-addEventListener('offline', state); addEventListener('online', () => { state(); if (reach === 'no') gather(); tend(); });
+addEventListener('offline', state); addEventListener('online', () => { state(); if (reach === 'no') gather(); else freshen(); tend(); });
 
 // ---------- me too ----------
 const newId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -310,8 +326,10 @@ $('sign-out').onclick = async () => { const b = $('sign-out'); b.textContent = '
 $('forget').onclick = async () => { const b = $('forget'); if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Delete it for good?'; return; } const ok = await sync.forget().catch(() => false); delete b.dataset.sure; b.textContent = 'Delete my account'; $('keep-msg').textContent = ok ? 'Your account and everything in it are deleted. What is on this device stays here.' : 'That could not be done just now. Please try again.'; if (ok) fillList(); };
 $('forget').onblur = () => { const b = $('forget'); delete b.dataset.sure; b.textContent = 'Delete my account'; };
 if (connected) {
-  server.watchErrors(); server.canTranslate().then((on) => (canTr = on)); sync.begin(refreshMine).catch(() => false).then(async (back) => { google = await sync.available(); if (back) { $('keep-msg').textContent = sync.account ? '' : 'Signing in did not finish. Nothing has changed.'; await show('mine'); view = 'mine'; showList(); } }); tend(); setInterval(() => { if (!document.hidden) { tend(); freshen(); } }, 240000);
-  let left = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { left = Date.now(); return; } tend(); if (Date.now() - left > 20000) freshen(); }); setTimeout(() => server.live(arrivals).catch(() => {}), 2500); setTimeout(net, 1000);
+  server.watchErrors(); server.canTranslate().then((on) => (canTr = on)); sync.begin(refreshMine).catch(() => false).then(async (back) => { google = await sync.available(); if (back) { $('keep-msg').textContent = sync.account ? '' : 'Signing in did not finish. Nothing has changed.'; await show('mine'); view = 'mine'; showList(); } }); tend();
+  // Every minute or so without the live connection, and rarely with it, only to be sure. Never everybody at the same moment.
+  let since = 0; const round = () => setTimeout(() => { since++; if (!document.hidden && (!live?.up || since >= 10)) { since = 0; tend(); freshen(); } round(); }, 50000 + Math.random() * 20000); round();
+let left = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { left = Date.now(); return; } tend(); if (Date.now() - left > 15000) freshen(); }); setTimeout(() => { live = new server.Live(arrivals); live.watch(shares.undecided()); live.start(); }, 1200); setTimeout(net, 1000);
 }
 
 // ---------- hands ----------
@@ -358,5 +376,5 @@ cap.inert = nav.inert = shut.inert = true; flag.set('seen', '1'); if (!isDemo) g
     w.frames.push((now) => { P!.frame(now); wander(now); if (P!.count || !here_().length || !free()) quiet = now; else if (verse && now - quiet > 6000) settleIn(); }); let quiet = performance.now();
     setTimeout(offerHint, 7000); gl.classList.add('on'); gl.tabIndex = 0; labels();
   } catch (err) { console.warn('3D is not available here, showing the list instead', err); body.classList.add('plain'); settleIn(); showList(); }
-  if (import.meta.env.DEV) Object.assign(window, { mz: { get W() { return W; }, get P() { return P; }, get view() { return view; }, get shared() { return here(); }, read, show, step, roll, tend, freshen, get open() { return open; } } });
+  if (import.meta.env.DEV) Object.assign(window, { mz: { get W() { return W; }, get P() { return P; }, get view() { return view; }, get shared() { return here(); }, read, show, step, roll, tend, freshen, get live() { return live; }, get open() { return open; } } });
 })();

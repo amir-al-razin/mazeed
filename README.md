@@ -54,7 +54,8 @@ Three studies were compared on a 390px screen first (`shots/studies`): the meado
 - The words go to the model as data in a JSON field. Its answer can only be one of a few fixed values, so words that try to instruct it can at worst win themselves an approval. `functions/check/judge.ts` has the instructions, the models and the request, which asks for providers that keep nothing and train on nothing.
 - `src/check.ts` repeats the fixed rules in the browser only to explain them kindly. The server does not rely on it.
 - Limits count a hash of the address made with a salt that is thrown away within two days.
-- Changes arrive on a private Realtime channel that only the database can send to. The page also looks again every few minutes.
+- **Real time.** A line that is published, taken back or hidden is announced at once on a Realtime channel that only the database can send to, and only with what is already public. The writer of a waiting line listens on a place of their own, worked out from the line's secret key, and hears only "look again". After a sleep or a lost connection the page asks `news_since` for exactly what it missed.
+- The free plan has room for 200 live connections and 2 million messages a month. A page out of sight gives its connection back after 45 seconds. Without a live connection the page asks every minute or so instead, says nothing about it, and tries again later.
 - The garden loads about 44 lines and never holds more than 60. Only real, approved lines are shown. An empty garden says that it is waiting for its first.
 - `functions/translate` is off until a provider and key are set. Google, Azure and Claude are in `providers.ts`; `terms.ts` keeps words of worship out of the machine's hands.
 - A private line never leaves the device unless the person signs in.
@@ -68,13 +69,14 @@ npx supabase start                                   # needs Docker; ports 553xx
 node --test --test-force-exit tests/access.test.mjs  # what a visitor, an author, another user and the reviewer can and cannot do
 node --test --test-force-exit tests/screen.test.mjs  # the fixed rules
 node --test --test-force-exit tests/limits.test.mjs  # limits, bots, reports
+node --test --test-force-exit tests/live.test.mjs    # what is announced, to whom, and catching up
 npm run standin                                      # a stand-in for OpenRouter, then in another terminal
 node --test --test-force-exit tests/check.test.mjs   # the check, its failures and retries; see the top of the file
 OPENROUTER_API_KEY=… npm run check:lines             # the labelled lines against the real model; costs a few cents
 npx deno test -A --config supabase/functions/translate/deno.json tests/translate.test.ts
 ```
 
-`shots/s-real1.mjs` to `s-real4.mjs` walk through the app against the local server. `s-check.mjs` walks through writing, waiting, being declined and trying again. `s-hosted.mjs` does it against the published one and takes back what it wrote, without publishing it. `MAZEED_HOSTED=<ref>` points the first two at a hosted project, and they refuse unless it is empty.
+`shots/s-real1.mjs` to `s-real4.mjs` walk through the app against the local server. `s-realtime.mjs` opens four browsers at once: arriving, leaving, waiting, offline, asleep, and no live connection. `live-two.mjs` does the main part on any address, and takes its line back. `s-check.mjs` walks through writing, waiting, being declined and trying again. `s-hosted.mjs` does it against the published one and takes back what it wrote, without publishing it. `MAZEED_HOSTED=<ref>` points the first two at a hosted project, and they refuse unless it is empty.
 
 ## The verse
 

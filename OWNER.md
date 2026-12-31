@@ -55,7 +55,7 @@ Days begin at midnight UTC. Writing only for oneself is never limited. The first
 
 - Supabase pauses a free project after a week without use. The garden then says that it is not answering. Open https://supabase.com/dashboard, choose **mazeed**, and press the button to restore it.
 - There are no automatic backups. Paid plans have daily ones.
-- Up to 200 people can be connected live at the same moment. The rest still read and write, and see new lines within a few minutes.
+- Up to 200 people can be connected live at the same moment, and see new lines within seconds. For anyone beyond that, new lines appear within about a minute. The same happens if the monthly 2 million live messages run out: one new line seen by 100 people counts as about 101.
 
 ## Optional: keep a garden across devices (Google sign-in)
 

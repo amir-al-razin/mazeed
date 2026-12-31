@@ -93,6 +93,8 @@ export class World {
     for (const t of tries) { const v = this.rest(t); this.view = this.bound({ ...was, ...v }); this.aim(); let sc = 0; for (const n of near) { const s = this.screen(n); if (s.front && s.x > 24 && s.x < this.w - 24 && s.y > clear.top && s.y < this.h - clear.bottom) sc += worth(n) * (0.8 + (0.3 * s.y) / this.h); } if (sc > bs) { bs = sc; best = v; } }
     this.view = was; this.shift = sh; this.tilt = tilt; this.aim(); return best;
   }
+  /** Look at things as they will be once the view has come to rest. */
+  ahead<T>(f: () => T): T { const v = this.view, s = this.shift, t = this.tilt; this.view = this.bound({ ...(this.fly?.to ?? v) }); this.shift = this.shiftTo; if (this.turn) this.tilt = this.turn.b; this.aim(); const r = f(); this.view = v; this.shift = s; this.tilt = t; this.aim(); return r; }
   /** Too much is moving for something new to appear. */
   get moving() { return !!this.fly || !!this.turn || this.held || Math.hypot(this.vel.x, this.vel.y) > 30 || Math.abs(this.shift - this.shiftTo) > 6; }
   /** How much of the plan is in use: a small garden is seen from nearer. */
