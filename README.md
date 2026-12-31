@@ -25,7 +25,7 @@ Add these to the live address or the local one. They can be combined with `&`.
 | The plain address | The real flow, kept in this browser |
 | `?look=sky` or `?look=garden` | Where to begin. Otherwise it remembers the last one |
 | `?garden=empty` | Mine, with nothing in it |
-| `?garden=120` | Mine, with 120 lines |
+| `?garden=5`, `50`, `500` | Mine, with that many lines |
 | `?quality=0` to `4` | A fixed drawing quality, full to lightest. Otherwise it adapts to the device |
 
 The two `garden` addresses use temporary entries and never touch what you wrote. To start over, clear this site's storage. The first version, a painted album page, is the git tag `v1-album-garden`.
@@ -33,10 +33,10 @@ The two `garden` addresses use temporary entries and never touch what you wrote.
 ## Direction
 
 - **One place, two worlds.** A meadow by a stream just after sunset, and the sky over it. Garden and Sky are not separate screens: you look up or down. Every line is one flower and one star, in the same position in both.
-- **The world is the screen.** No frame. Three controls sit within thumb reach.
-- **Text is a guest.** At rest a few lines show their first words. Only one line is ever open, low on the screen, and the world stays visible and movable behind it. New lines arrive in the world only and never open text.
-- **You can do nothing.** Left alone, it carries you gently from one line to the next. Any touch takes over, and it resumes after twelve seconds. Pause stops it.
-- **Me too** is a thread of light from one line to a new one. The first gains a bloom; in the sky the threads are constellations. There are no counts.
+- **One line at a time.** The words are the centre of the screen, in open sky, with their own flower or star just beneath. Every other line recedes to a faint light, and with many lines only a few are drawn as more than dust, so more never looks busier.
+- **Almost nothing at rest.** Only Write stays. Touch the screen, move the mouse or use the keyboard and the menu, Me too and Translate appear, then leave again.
+- **Slow.** Left alone, it moves from one line to the next with long pauses. Any touch takes over. "Stay still" in the menu stops it.
+- **Me too** is a thread of light from one line to a new one. It shows for a few breaths and fades. There are no counts.
 - **Words.** The original is the main text, in its own script and face. A translation opens underneath on tap and is labelled as one.
 
 Three studies were compared on a 390px screen first (`shots/studies`): the meadow, the sky, and one great tree whose blossoms were the entries. The tree was dropped: its blossoms merge into a mass that cannot be tapped or told apart.

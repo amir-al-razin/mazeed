@@ -15,7 +15,8 @@ export interface Node {
   glow: number; gain: number; gave: number;
 }
 export type Look = 'garden' | 'sky';
-export interface Thread { from: Node; to: Node; g: number; rate: number }
+/** a: how visible the thread is now. Threads show themselves briefly and then rest. */
+export interface Thread { from: Node; to: Node; g: number; rate: number; a?: number; hold?: number }
 type View = { x: number; z: number; d: number; az: number; el: number; fov: number };
 
 const D = Math.PI / 180, FOV = 56, MAXFOV = 82, MINFOV = 24, MIND = 4.6;
@@ -38,11 +39,11 @@ export class World {
 
   constructor(private cv: HTMLCanvasElement) {
     this.r = new THREE.WebGLRenderer({ canvas: cv, antialias: (devicePixelRatio || 1) < 2, powerPreference: 'high-performance', alpha: false }); this.r.outputColorSpace = THREE.LinearSRGBColorSpace;
-    const V2 = THREE.Vector2, V3 = THREE.Vector3; this.u = { uTime: { value: 0 }, uEye: { value: new V3() }, uAt: { value: new V3() }, uFade: { value: 1 }, uSmall: { value: 1 }, uPx: { value: 1 }, uZoom: { value: 0 }, uSky: { value: 0 }, uOpen: { value: 1 }, uFoot: { value: 0 }, uSel: { value: new THREE.Vector4(0, 0, 0, 0) }, uRes: { value: new V2(1, 1) }, uDust: { value: dust() }, uGrain: { value: grain() } };
-    const u = this.u; this.grasses = [grass(u, 24000, 19, { h: 0.46, w: 0.014 }), grass(u, 14000, 64, { h: 0.5, w: 0.042 })]; this.full = [24000, 14000]; this.land = ground(u); this.wild = wild(u, 5200, 60);
+    const V2 = THREE.Vector2, V3 = THREE.Vector3; this.u = { uTime: { value: 0 }, uEye: { value: new V3() }, uAt: { value: new V3() }, uFade: { value: 1 }, uSmall: { value: 1 }, uPx: { value: 1 }, uZoom: { value: 0 }, uSky: { value: 0 }, uOpen: { value: 1 }, uDim: { value: 1 }, uSel: { value: new THREE.Vector4(0, 0, 0, 0) }, uRes: { value: new V2(1, 1) }, uDust: { value: dust() }, uGrain: { value: grain() } };
+    const u = this.u; this.grasses = [grass(u, 24000, 19, { h: 0.46, w: 0.014 }), grass(u, 14000, 64, { h: 0.5, w: 0.042 })]; this.full = [24000, 14000]; this.land = ground(u); this.wild = wild(u, 1500, 60);
     this.flowers = KINDS.map((k) => { const m = new THREE.Mesh(flowerGeometry(k), flowerMaterial(u)); m.frustumCulled = false; return m; });
     this.stars = starMesh(u); this.hearts = heartPoints(u); this.tG = threadMesh(u); this.tS = threadMesh(u); (this.tS.material as THREE.ShaderMaterial).uniforms.uMode.value = 1; (this.tS.material as THREE.ShaderMaterial).depthTest = false;
-    this.sceneG.add(dome(u), backdropStars(u, 2200), this.land, ...this.grasses, this.wild, ...this.flowers, this.tG, this.hearts, this.tS, this.stars);
+    this.sceneG.add(dome(u), backdropStars(u, 900), this.land, ...this.grasses, this.wild, ...this.flowers, this.tG, this.hearts, this.tS, this.stars);
     const gl = this.r.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
     this.level = /swiftshader|llvmpipe|software|basic render/i.test(name) ? 4 : 0; if (this.fixed) this.level = clamp(Number(this.fixed), 0, 4); this.resize(); new ResizeObserver(() => this.resize()).observe(cv);
     cv.addEventListener('webglcontextlost', (e) => e.preventDefault()); cv.addEventListener('webglcontextrestored', () => (this.dirty = true));
@@ -58,7 +59,7 @@ export class World {
   private get hw() { return 9.5 * Math.pow(this.wide, 0.72); }
   private get hs() { return 22 * D * Math.pow(this.wide, 0.8); }
   ground(n: { at: Spot }) { const z = 13 - n.at.v * 38; let x = n.at.u * this.hw; const s = streamX(z), k = x - s; if (Math.abs(k) < 1.9) x = s + (k < 0 ? -1.9 : 1.9) + k * 0.12; return { x, z, y: hill(x, z) }; }
-  heaven(n: { at: Spot }) { const el = (13 + n.at.v * 62) * D; return { el, az: (n.at.u * this.hs) / Math.max(0.36, Math.cos(el)) }; }
+  heaven(n: { at: Spot }) { const el = (18 + n.at.v * 57) * D; return { el, az: (n.at.u * this.hs) / Math.max(0.36, Math.cos(el)) }; }
   private tall(n: Node) { return 0.68 + fr(n.seed * 0.00037) * 0.34; }
   private lean(n: Node): [number, number] { return [(fr(n.seed * 0.00071) - 0.5) * 0.3, (fr(n.seed * 0.00113) - 0.5) * 0.2]; }
   headOf(n: Node) { const p = this.ground(n), h = this.tall(n) * clamp(n.g / 0.55), l = this.lean(n); return new THREE.Vector3(p.x + l[0] * h, p.y + h + 0.05, p.z + l[1] * h); }
@@ -70,7 +71,7 @@ export class World {
   pick(x: number, y: number, reach = 40): Node | null { let best: Node | null = null, bd = reach; for (const n of this.nodes) { if (n.gone || n.g < 0.4) continue; const s = this.screen(n); if (!s.front) continue; const near = this.look === 'garden' ? 1 : 1.0, d = Math.hypot(s.x - x, s.y - y) * near; if (d < bd) { bd = d; best = n; } } return best; }
   get(id?: string) { return id ? this.byId.get(id) : undefined; }
   // ---- contents ----
-  add(n: Node, from?: Node, grown = true) { if (from) from.gave++; this.nodes.push(n); this.byId.set(n.id, n); if (from) this.threads.push({ from, to: n, g: grown ? 1 : 0, rate: 1 / 2.4 }); this.dirty = true; return n; }
+  add(n: Node, from?: Node, grown = true) { if (from) from.gave++; this.nodes.push(n); this.byId.set(n.id, n); if (from) this.threads.push({ from, to: n, g: grown ? 1 : 0, rate: 1 / 5 }); this.dirty = true; return n; }
   remove(n: Node) { const par = this.get(n.parent); if (par) par.gave = Math.max(0, par.gave - 1); this.nodes = this.nodes.filter((o) => o !== n); this.threads = this.threads.filter((t) => t.from !== n && t.to !== n); this.byId.delete(n.id); this.dirty = true; }
   load(nodes: Node[], threads: Thread[]) { this.clear(); this.nodes = nodes; this.threads = threads; for (const n of nodes) this.byId.set(n.id, n); }
   clear() { this.nodes = []; this.threads = []; this.byId.clear(); this.dirty = true; }
@@ -80,15 +81,15 @@ export class World {
   /** How much of the plan is in use: a small garden is seen from nearer. */
   scope = 1; paused = false;
   isWhole() { const v = this.view, w = this.whole(); return this.look === 'garden' ? v.d > w.d! * 0.86 : v.fov > w.fov! * 0.89; }
-  to(n: Node, close = 1): Partial<View> { const g = this.ground(n), s = this.heaven(n); return this.look === 'garden' ? { x: g.x, z: g.z, d: lerp(12, 5.6, close) } : { az: s.az, el: s.el, fov: lerp(52, 34, close) }; }
+  to(n: Node, close = 1): Partial<View> { const g = this.ground(n), s = this.heaven(n); return this.look === 'garden' ? { x: g.x, z: g.z, d: lerp(11, 7.4, close) } : { az: s.az, el: s.el, fov: lerp(60, 48, close) }; }
   private maxD() { return Math.max(30, (this.look === 'garden' ? this.whole().d! : 40) * 1.15); }
-  private bound(v: View): View { return { x: clamp(v.x, -this.hw, this.hw), z: clamp(v.z, -25, 13), d: clamp(v.d, MIND, this.maxD()), fov: clamp(v.fov, MINFOV, MAXFOV), el: clamp(v.el, (6 + v.fov * 0.40) * D, (84 - v.fov * 0.12) * D), az: clamp(v.az, -this.reachAz(v), this.reachAz(v)) }; }
+  private bound(v: View): View { return { x: clamp(v.x, -this.hw, this.hw), z: clamp(v.z, -25, 13), d: clamp(v.d, MIND, this.maxD()), fov: clamp(v.fov, MINFOV, MAXFOV), el: clamp(v.el, (6 + (v.fov - 30) * 0.63) * D, (84 - v.fov * 0.12) * D), az: clamp(v.az, -this.reachAz(v), this.reachAz(v)) }; }
   private reachAz(v: View) { return (this.hs + 3 * D) / Math.max(0.36, Math.cos(v.el)); }
   go(to: Partial<View>, ms = 1600): Promise<boolean> {
     this.stop(); const from = { ...this.view }, end = this.bound({ ...this.view, ...to });
     if (this.reduced) { this.view = end; this.fade(); return Promise.resolve(true); }
     const dist = this.look === 'garden' ? Math.hypot(end.x - from.x, end.z - from.z) / 14 : Math.hypot((end.az - from.az) * Math.cos(end.el), end.el - from.el) / (28 * D);
-    return new Promise((done) => (this.fly = { from, to: end, t0: performance.now(), ms, out: Math.min(0.5, dist * 0.24), done }));
+    return new Promise((done) => (this.fly = { from, to: end, t0: performance.now(), ms, out: Math.min(0.2, dist * 0.1), done }));
   }
   /** Real cost of one picture on the graphics chip, in milliseconds. For measuring only. */
   cost(n = 24) { const g = this.r.getContext(), b = new Uint8Array(4); this.place(); this.r.render(this.sceneG, this.cam); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); const t = performance.now(); for (let i = 0; i < n; i++) this.r.render(this.sceneG, this.cam); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); return (performance.now() - t) / n; }
@@ -98,7 +99,7 @@ export class World {
   /** Look up at the sky, or back down to the garden, keeping hold of the same entry. */
   turnTo(look: Look, keep?: Node | null) {
     if (look === this.look) return; this.stop(); this.look = look; const v = keep ? this.to(keep, 0.8) : this.whole(); if (!keep && look === 'garden') v.d = 15, v.z = 3; this.view = this.bound({ ...this.view, ...v });
-    if (this.reduced) { this.tilt = look === 'sky' ? 1 : 0; this.fade(); } else this.turn = { a: this.tilt, b: look === 'sky' ? 1 : 0, t0: performance.now(), ms: 2100 };
+    if (this.reduced) { this.tilt = look === 'sky' ? 1 : 0; this.fade(); } else this.turn = { a: this.tilt, b: look === 'sky' ? 1 : 0, t0: performance.now(), ms: 4200 };
   }
   enter() { this.openTo = 0; if (this.reduced) this.opening = 0; }
   // ---- hands ----
@@ -117,13 +118,13 @@ export class World {
   fling(vx: number, vy: number) { if (this.reduced) return; const m = Math.hypot(vx, vy), k = m > 2600 ? 2600 / m : 1; if (m > 60) { this.vel.x = vx * k; this.vel.y = vy * k; } }
   get still() { return !this.fly && !this.turn && Math.hypot(this.vel.x, this.vel.y) < 8; }
   // ---- frame ----
-  private pitch(d: number) { const t = clamp(Math.log(d / 5.5) / Math.log(44 / 5.5)); return lerp(9.5, 24.5, t * t * (3 - 2 * t)) * D; }
+  private pitch(d: number) { const t = clamp(Math.log(d / 5.5) / Math.log(44 / 5.5)); return lerp(7.5, 23, t * t * (3 - 2 * t)) * D; }
   private tick(now: number) {
     requestAnimationFrame((n) => this.tick(n)); if (document.hidden) return; const raw = this.last ? now - this.last : 16; this.last = now; const dt = Math.min(0.05, raw / 1000);
     this.pace(raw); this.move(now, dt); for (const f of this.frames) f(now, dt); this.grow(dt);
     const calm = this.still && now > this.busyUntil && this.opening === this.openTo && Math.abs(this.shift - this.shiftTo) < 0.3; this.settled = calm ? this.settled + dt : 0;
     // Nothing but the wind is moving: half the frames are enough, and kinder to the battery.
-    if (this.settled > 1 && !this.skipped && !this.dirty) { this.skipped = true; return; } this.skipped = false; if (!this.reduced && !this.paused) this.u.uTime.value += this.lastT ? Math.min(0.1, (now - this.lastT) / 1000) : 0; this.lastT = now; this.place(); if (this.dirty) this.fill(); this.r.render(this.sceneG, this.cam);
+    if (this.settled > 1 && !this.skipped && !this.dirty) { this.skipped = true; return; } this.skipped = false; if (!this.reduced && !this.paused) this.u.uTime.value += this.lastT ? Math.min(0.1, (now - this.lastT) / 1000) * 0.6 : 0; this.lastT = now; this.place(); if (this.dirty) this.fill(); this.r.render(this.sceneG, this.cam);
   }
   private pace(ms: number) {
     if (ms > 400 || this.fixed) return; this.slow.push(ms); if (this.slow.length < 45) return; const s = [...this.slow].sort((a, b) => a - b)[Math.floor(this.slow.length * 0.6)]; this.slow = []; this.fps = 1000 / s; if (s > 24 && this.level < 4) { this.level += s > 45 ? 2 : 1; this.level = Math.min(4, this.level); this.resize(); }
@@ -134,40 +135,47 @@ export class World {
     else if (Math.hypot(this.vel.x, this.vel.y) > 6) { this.drag(this.vel.x * dt, this.vel.y * dt); const k = Math.exp(-3.4 * dt); this.vel.x *= k; this.vel.y *= k; }
     else if (!this.held) { const b = this.bound(v), k = 1 - Math.exp(-7 * dt); for (const a of ['x', 'z', 'az', 'el'] as const) v[a] += (b[a] - v[a]) * k; }
     if (this.turn) { const t = clamp((now - this.turn.t0) / this.turn.ms); this.tilt = lerp(this.turn.a, this.turn.b, ease(t)); if (t >= 1) this.turn = null; }
-    this.shift = this.reduced ? this.shiftTo : lerp(this.shift, this.shiftTo, 1 - Math.exp(-3.2 * dt)); this.opening += Math.sign(this.openTo - this.opening) * Math.min(Math.abs(this.openTo - this.opening), dt / 2.6);
+    this.shift = this.reduced ? this.shiftTo : lerp(this.shift, this.shiftTo, 1 - Math.exp(-1.6 * dt)); this.opening += Math.sign(this.openTo - this.opening) * Math.min(Math.abs(this.openTo - this.opening), dt / 2.6);
   }
   held = false;
   private place() {
     const v = this.view, p = this.pitch(v.d), c = this.cam, o = ease(this.opening), s = this.tilt, ty = hill(v.x, v.z) + 0.72; c.position.set(v.x, ty + Math.sin(p) * v.d, v.z + Math.cos(p) * v.d); c.position.y = Math.max(c.position.y, hill(c.position.x, c.position.z) + 1.05);
     const down = -Math.atan2(c.position.y - ty, Math.cos(p) * v.d), yaw = lerp(0, v.az, s); let pitch = lerp(down, v.el, s), fov = lerp(FOV, v.fov, s); pitch = lerp(pitch, 15 * D, o); fov = lerp(fov, 62, o);
-    c.rotation.set(pitch, -yaw, 0, 'YXZ'); c.fov = fov; if (this.shift > 0.5) c.setViewOffset(this.w, this.h, 0, this.shift, this.w, this.h); else { if (c.view?.enabled) c.clearViewOffset(); c.updateProjectionMatrix(); } c.updateMatrixWorld();
-    const u = this.u; (u.uEye.value as THREE.Vector3).copy(c.position); (u.uAt.value as THREE.Vector3).set(v.x, 0, lerp(v.z, c.position.z - 9, 0.35)); u.uOpen.value = o; u.uFoot.value = this.shift > 1 ? (this.shift * 2 + 26) / this.h : -0.2; const sel = this.get(this.lit ?? '') , S4 = u.uSel.value as THREE.Vector4; if (sel) { const q = this.headOf(sel); S4.set(q.x, q.y, q.z, sel.glow); } else S4.w *= 0.9; u.uSky.value = Math.max(clamp((s - 0.15) / 0.7), 0.3 + o * 0.4); u.uZoom.value = clamp((70 - v.fov) / (70 - 28)) * s;
+    c.rotation.set(pitch, -yaw, 0, 'YXZ'); c.fov = fov; if (Math.abs(this.shift) > 0.5) c.setViewOffset(this.w, this.h, 0, this.shift, this.w, this.h); else { if (c.view?.enabled) c.clearViewOffset(); c.updateProjectionMatrix(); } c.updateMatrixWorld();
+    const u = this.u; (u.uEye.value as THREE.Vector3).copy(c.position); (u.uAt.value as THREE.Vector3).set(v.x, 0, lerp(v.z, c.position.z - 9, 0.35)); u.uOpen.value = o; u.uDim.value += ((this.lit ? 0.42 : 1 - 0.55 * o) - u.uDim.value) * 0.03; const sel = this.get(this.lit ?? '') , S4 = u.uSel.value as THREE.Vector4; if (sel) { const q = this.headOf(sel); S4.set(q.x, q.y, q.z, sel.glow); } else S4.w *= 0.9; u.uSky.value = Math.max(clamp((s - 0.15) / 0.7), 0.3 + o * 0.4); u.uZoom.value = clamp((70 - v.fov) / (70 - 28)) * s;
     // The far whole view needs slightly fuller flowers; when looking up, the meadow is not drawn at all.
-    u.uSmall.value = 1 + clamp((v.d - 9) / 30) * 0.8; const low = s < 0.97; for (const m of [...this.flowers, this.hearts, this.tG]) m.visible = low; this.grasses[0].visible = low && v.d < 22; this.grasses[1].visible = this.wild.visible = low;
+    u.uSmall.value = 1 + clamp((v.d - 9) / 30) * 0.35; const low = s < 0.97; for (const m of [...this.flowers, this.hearts, this.tG]) m.visible = low; this.grasses[0].visible = low && v.d < 22; this.grasses[1].visible = this.wild.visible = low;
   }
   private grow(dt: number) {
     for (const n of this.nodes) {
       if (n.delay > 0) { n.delay -= dt; continue; } const want = n.gone ? 0 : 1; if (n.g !== want) { n.g = this.reduced ? want : clamp(n.g + Math.sign(want - n.g) * dt * n.rate); this.dirty = true; if (n.gone && n.g <= 0) { this.remove(n); continue; } }
-      const l = n.id === this.lit ? 1 : 0, d = l - n.glow; if (Math.abs(d) > 0.004) { n.glow += d * (this.reduced ? 1 : 1 - Math.exp(-4 * dt)); this.dirty = true; } else n.glow = l;
+      const l = n.id === this.lit ? 1 : 0, d = l - n.glow; if (Math.abs(d) > 0.004) { n.glow += d * (this.reduced ? 1 : 1 - Math.exp(-1.3 * dt)); this.dirty = true; } else n.glow = l;
       if (n.gain !== n.gave) { n.gain = this.reduced ? n.gave : n.gain < n.gave ? Math.min(n.gave, n.gain + dt / 2.6) : n.gave; this.dirty = true; }
     }
-    for (const t of this.threads) if (t.g < 1) { t.g = this.reduced ? 1 : Math.min(1, t.g + dt * t.rate); this.dirty = true; }
+    for (const t of this.threads) {
+      if (t.g < 1) { t.g = this.reduced ? 1 : Math.min(1, t.g + dt * t.rate); t.hold = 2.5; this.dirty = true; }
+      // A thread is only for the line being read, and only for a few breaths.
+      const mine = this.lit !== null && (t.from.id === this.lit || t.to.id === this.lit); if (mine && this.litAge < 7) t.hold = 0.1; else if (t.hold) t.hold = Math.max(0, t.hold - dt);
+      const want = t.hold ? 1 : 0, a = t.a ?? 0; if (Math.abs(want - a) > 0.004) { t.a = a + clamp(want - a, -dt / 2.4, dt / 1.8); this.dirty = true; } else t.a = want;
+    }
+    this.litAge = this.lit === this.litWas ? this.litAge + dt : 0; this.litWas = this.lit;
   }
-  lit: string | null = null;
+  lit: string | null = null; private litAge = 0; private litWas: string | null = null;
+  /** With many lines, only a few stand out. The rest are the faintest dust, so more never means busier. */
+  private present(n: Node) { return n.id === this.lit || n.glow > 0.02 || n.g < 1 || fr(n.seed * 0.000417) < (this.w < 700 ? 24 : 36) / Math.max(1, this.nodes.length); }
   private fill() {
     this.dirty = false; const by: { P: number[]; A: number[]; B: number[]; C: number[]; E: number[] }[] = KINDS.map(() => ({ P: [], A: [], B: [], C: [], E: [] })), hp: number[] = [], ha: number[] = [], hb: number[] = [], S = { d: [] as number[], c: [] as number[], a: [] as number[], l: [] as number[] };
     for (const n of this.nodes) {
+      const here = this.present(n);
       const p = this.ground(n), k = by[n.kind % KINDS.length], h = HUES[n.hue % HUES.length], T = this.tall(n), l = this.lean(n), s1 = fr(n.seed * 0.000317), size = (0.68 + fr(n.seed * 0.00019) * 0.2) * (1 + 0.12 * Math.min(3, n.gain)), A = [s1, T, size, n.g], B = [l[0], l[1], 0.42 + fr(n.seed * 0.00057) * 0.4, n.glow];
-      k.P.push(p.x, p.y, p.z); k.A.push(...A); k.B.push(...B); k.C.push(h[0].r, h[0].g, h[0].b); k.E.push(h[1].r, h[1].g, h[1].b); hp.push(p.x, p.y, p.z); ha.push(...A); hb.push(...B);
-      // Whoever reminded someone gains another, smaller bloom beside the first.
-      for (let i = 0; i < Math.min(3, Math.ceil(n.gain)); i++) { const a = s1 * 6.3 + i * 2.2 + 0.6, g = clamp(n.gain - i), x = p.x + Math.cos(a) * 0.3, z = p.z + Math.sin(a) * 0.24; k.P.push(x, hill(x, z), z); k.A.push(fr(s1 + 0.31 * (i + 1)), T * (0.7 - i * 0.1), size * 0.6, g * n.g); k.B.push(l[0] + Math.cos(a) * 0.25, l[1] + Math.sin(a) * 0.2, B[2], n.glow * 0.6); k.C.push(h[0].r, h[0].g, h[0].b); k.E.push(h[1].r, h[1].g, h[1].b); }
-      const q = this.heaven(n), d = dirOf(q.az, q.el); S.d.push(d.x, d.y, d.z); S.c.push(h[2].r, h[2].g, h[2].b); S.a.push(s1, [8, 12, 10, 16, 8, 12][n.kind % 6], clamp(fr(n.seed * 0.00019) * 0.5 + n.gain * 0.22), n.g); S.l.push(n.glow);
+      if (here) { k.P.push(p.x, p.y, p.z); k.A.push(...A); k.B.push(...B); k.C.push(h[0].r, h[0].g, h[0].b); k.E.push(h[1].r, h[1].g, h[1].b); } hp.push(p.x, p.y, p.z); ha.push(...A); hb.push(...B);
+      const q = this.heaven(n), d = dirOf(q.az, q.el); S.d.push(d.x, d.y, d.z); S.c.push(h[2].r, h[2].g, h[2].b); S.a.push(s1, here ? 1 : 0, fr(n.seed * 0.00019), n.g); S.l.push(n.glow);
     }
     this.flowers.forEach((m, i) => { const g = m.geometry as THREE.InstancedBufferGeometry, k = by[i]; setInst(g, 'iPos', new Float32Array(k.P), 3); setInst(g, 'iA', new Float32Array(k.A), 4); setInst(g, 'iB', new Float32Array(k.B), 4); setInst(g, 'iCol', new Float32Array(k.C), 3); setInst(g, 'iDeep', new Float32Array(k.E), 3); g.instanceCount = k.P.length / 3; });
     const hg = this.hearts.geometry; setPts(hg, 'position', new Float32Array(hp), 3); setPts(hg, 'iA', new Float32Array(ha), 4); setPts(hg, 'iB', new Float32Array(hb), 4); hg.setDrawRange(0, hp.length / 3);
     const sg = this.stars.geometry as THREE.InstancedBufferGeometry; setInst(sg, 'iDir', new Float32Array(S.d), 3); setInst(sg, 'iCol', new Float32Array(S.c), 3); setInst(sg, 'iA', new Float32Array(S.a), 4); setInst(sg, 'iLit', new Float32Array(S.l), 1); sg.instanceCount = S.l.length;
     const a = { f: [] as number[], t: [] as number[] }, b = { f: [] as number[], t: [] as number[] }, c: number[] = [], g: number[] = [];
-    for (const t of this.threads) { if (t.g <= 0) continue; const fade = Math.min(t.from.g, 1) * (t.to.gone ? t.to.g : 1); const p = this.headOf(t.from), q = this.headOf({ ...t.to, g: 1 }), x = this.heaven(t.from), y = this.heaven(t.to); a.f.push(p.x, p.y, p.z); a.t.push(q.x, q.y, q.z); b.f.push(...dirOf(x.az, x.el).toArray()); b.t.push(...dirOf(y.az, y.el).toArray()); const h = HUES[t.from.hue % HUES.length][2]; c.push(h.r * fade, h.g * fade, h.b * fade); g.push(ease(t.g), Math.max(t.from.glow, t.to.glow, t.g < 1 ? 1 : 0)); }
+    for (const t of this.threads) { if (t.g <= 0 || !t.a) continue; const fade = Math.min(t.from.g, 1) * (t.to.gone ? t.to.g : 1); const p = this.headOf(t.from), q = this.headOf({ ...t.to, g: 1 }), x = this.heaven(t.from), y = this.heaven(t.to); a.f.push(p.x, p.y, p.z); a.t.push(q.x, q.y, q.z); b.f.push(...dirOf(x.az, x.el).toArray()); b.t.push(...dirOf(y.az, y.el).toArray()); const h = HUES[t.from.hue % HUES.length][2]; c.push(h.r * fade, h.g * fade, h.b * fade); g.push(ease(t.g), t.a); }
     for (const [m, s] of [[this.tG, a], [this.tS, b]] as const) { const G = m.geometry as THREE.InstancedBufferGeometry; setInst(G, 'iFrom', new Float32Array(s.f), 3); setInst(G, 'iTo', new Float32Array(s.t), 3); setInst(G, 'iCol', new Float32Array(c), 3); setInst(G, 'iG', new Float32Array(g), 2); G.instanceCount = g.length / 2; }
   }
 }

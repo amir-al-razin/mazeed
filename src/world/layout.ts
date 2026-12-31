@@ -18,6 +18,6 @@ export class Plan {
 }
 /** Your own grow outward from one place, in the order you wrote them. */
 export function spiral(i: number, n: number): Spot {
-  const big = Math.min(1, n / 60), step = Math.min(7.6, 30.5 / Math.sqrt(Math.max(1, n))), r = step * Math.sqrt(i + (i ? 0.6 : 0)), a = i * 2.39996 + 0.7;
+  const big = Math.min(1, n / 60), step = Math.min(7.6, 30.5 / Math.sqrt(Math.max(1, n))), R = rng(i * 7919 + 13), loose = big * 0.75, r = step * (Math.sqrt(i + (i ? 0.6 : 0)) + (R() - 0.5) * loose), a = i * 2.39996 + 0.7 + ((R() - 0.5) * loose) / Math.sqrt(i + 1) * 2;
   return { u: Math.max(-1, Math.min(1, (Math.cos(a) * r * 0.76) / W)), v: Math.max(0, Math.min(1, 0.42 + 0.06 * big + (Math.sin(a) * r) / H)) };
 }

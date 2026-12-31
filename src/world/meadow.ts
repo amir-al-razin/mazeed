@@ -14,7 +14,7 @@ export function ground(u: Record<string, THREE.IUniform>) {
     vec3 v=normalize(vW-uEye); float dist=length(vW-uEye); c+=vec3(.16,.10,.05)*pow(max(dot(v,SUN),0.),5.)*n;
     float bank=smoothstep(1.55,1.05,d+(.5-n)*.35), calm=1./(1.+dist*.06);
     c*=1.-.45*smoothstep(2.3,1.3,d); if(bank>.003){
-    vec2 w=vec2(cos(p.x*3.1+p.y*1.2+uTime*.9)+.6*cos(p.x*6.7-p.y*2.9-uTime*1.3), cos(p.y*2.3-p.x*1.1+uTime*.7)+.6*cos(p.y*5.9+p.x*3.7+uTime*1.6)+.35*cos(p.y*11.3-p.x*7.1+uTime*2.1))*.030*calm;
+    vec2 w=vec2(cos(p.x*3.1+p.y*1.2+uTime*.9)+.6*cos(p.x*6.7-p.y*2.9-uTime*1.3), cos(p.y*2.3-p.x*1.1+uTime*.7)+.6*cos(p.y*5.9+p.x*3.7+uTime*1.6)+.35*cos(p.y*11.3-p.x*7.1+uTime*2.1))*.013*calm;
     vec3 r=reflect(v, normalize(vec3(w.x,1.,w.y))); float fres=.30+.70*pow(1.-max(-v.y,0.),2.5); vec3 water=mix(vec3(.020,.060,.078), air(normalize(vec3(r.x,abs(r.y),r.z))), fres);
     c=mix(c, water, bank); }
     gl_FragColor=vec4(haze(c,vW,.0135),1.); }`));
@@ -42,6 +42,6 @@ export function wild(u: Record<string, THREE.IUniform>, count: number, size: num
   const m = new THREE.Points(g, mat({ ...u, uSize: { value: size } }, `attribute float aK; uniform float uSize; uniform vec2 uRes; uniform vec3 uAt; varying float vK, vA; varying vec3 vW;
   void main(){ vec2 c=uAt.xz, q=c+(fract(position.xy-c/uSize)-.5)*uSize; float d=abs(q.x-streamX(q.y)), patchy=smoothstep(.46,.66,vnoise(q*.23+7.)), edge=length((q-c)/uSize)*2., s=patchy*smoothstep(1.7,2.4,d)*smoothstep(1.,.8,edge);
     vec3 w=vec3(q.x+sin(uTime*.9+q.x*.35+q.y*.22)*.03, hill(q)+.16+.20*position.z, q.y); vW=w; vK=aK; vec4 v=viewMatrix*vec4(w,1.); gl_Position=projectionMatrix*v; float px=(.050+.032*aK)*projectionMatrix[1][1]*uRes.y*.5/max(-v.z,.1); vA=s*min(1.,px/2.2)*smoothstep(1.2,2.6,-v.z); gl_PointSize=s<.05?0.:max(px,2.2); if(s<.05) gl_Position=vec4(2.,2.,2.,1.); }`, `
-  varying float vK, vA; varying vec3 vW; void main(){ vec2 p=gl_PointCoord*2.-1.; p.y*=1.35; float r=length(p), a=atan(p.y,p.x)+vK*6.; float e=.62+.30*cos(a*5.); if(r>e+.08) discard; vec3 c=mix(vec3(.70,.68,.62), vec3(.52,.56,.70), step(.55,vK)); c=mix(c, vec3(.74,.58,.34), step(r,.2)); c*=.82; gl_FragColor=vec4(haze(c,vW,.0135), vA*smoothstep(e+.08,e-.04,r)); }`, { transparent: true, depthWrite: false }));
+  varying float vK, vA; varying vec3 vW; void main(){ vec2 p=gl_PointCoord*2.-1.; p.y*=1.35; float r=length(p), a=atan(p.y,p.x)+vK*6.; float e=.62+.30*cos(a*5.); if(r>e+.08) discard; vec3 c=mix(vec3(.70,.68,.62), vec3(.52,.56,.70), step(.55,vK)); c=mix(c, vec3(.74,.58,.34), step(r,.2)); c*=.46; gl_FragColor=vec4(haze(c,vW,.0135), vA*smoothstep(e+.08,e-.04,r)); }`, { transparent: true, depthWrite: false }));
   m.frustumCulled = false; m.renderOrder = 1; m.geometry.boundingSphere = new THREE.Sphere(); return m;
 }

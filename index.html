@@ -22,14 +22,16 @@
 </head>
 <body>
   <main class="world" id="world" tabindex="-1">
-    <canvas id="gl" tabindex="-1" role="application" aria-label="The garden and the sky. Arrow keys move, plus and minus come closer or go further, Enter opens the nearest line, 0 shows everything. The menu has all lines as a list."></canvas>
-    <div class="frags" id="frags" aria-hidden="true"></div>
-    <div class="foot" id="foot" aria-hidden="true"></div>
-
+    <canvas id="gl" tabindex="-1" role="application" aria-label="The garden and the sky. Arrow keys move, plus and minus come closer or go further, Enter opens a line, and Enter again another. 0 shows everything. The menu has all lines as a list."></canvas>
     <header class="top" id="top">
       <h1 class="mark">Mazeed <span lang="ar" dir="rtl" class="mark-ar">مزيد</span></h1>
-      <button type="button" class="t" id="menu" aria-expanded="false" aria-controls="menu-items">Menu</button>
+      <button type="button" class="t wakes" id="menu" aria-expanded="false" aria-controls="menu-items">Menu</button>
       <div class="menu" id="menu-items" hidden>
+        <button type="button" id="turn"></button>
+        <button type="button" id="own"></button>
+        <button type="button" id="next">Another line</button>
+        <button type="button" id="whole">See everything</button>
+        <button type="button" id="pause"></button>
         <button type="button" id="list">Read as a list</button>
         <button type="button" id="about">About Mazeed</button>
       </div>
@@ -41,7 +43,7 @@
         <p class="meaning">If you are grateful, <br>I will surely increase you</p>
       </blockquote>
       <p class="cite">From Qur’an 14:7, Ibrahim</p>
-      <p class="lede">Write one thing you are grateful to Allah for. It takes its place here, beside what others have written.</p>
+      <p class="lede">Write one thing you are grateful to Allah for.</p>
       <button type="button" class="solid" id="enter">Come in</button>
       <p class="proto">A prototype. Other people’s lines are samples, and nothing you write leaves this device.</p>
     </section>
@@ -53,14 +55,7 @@
 
     <article class="cap" id="cap" aria-label="The open line"></article>
 
-    <button type="button" class="round" id="pause" aria-label="Pause the movement"></button>
-    <button type="button" class="round" id="whole"><span class="sr">See everything</span></button>
-
-    <nav class="bar" id="bar" aria-label="Controls">
-      <button type="button" class="t" id="turn"></button>
-      <button type="button" class="solid" id="write">Write</button>
-      <button type="button" class="t" id="own"></button>
-    </nav>
+    <button type="button" class="write" id="write">Write</button>
   </main>
   <p class="sr" id="say" role="status"></p>
   <canvas id="fx" aria-hidden="true" hidden></canvas>
@@ -102,14 +97,14 @@
       <blockquote><p class="ayah" lang="ar" dir="rtl">لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ</p><p>If you are grateful, I will surely increase you</p></blockquote>
       <h3>How it works</h3>
       <p>Every line is a flower in the garden and a star in the sky. They are the same lines in the same places, so you can look up or down whenever you like.</p>
-      <p>When a line reminds somebody of a blessing of their own, a thread of light runs from it to a new one, and the first gains another bloom. In the sky, those threads become constellations.</p>
+      <p>When a line reminds somebody of a blessing of their own, a thread of light runs from it to a new one, then fades.</p>
       <p>People write in their own language and their words stay as they wrote them. Open a line and tap its words to read a translation.</p>
-      <p>Drag to move, pinch to come closer, tap a flower or star to read it. If you leave it alone, it moves gently from one to the next.</p>
+      <p>Leave it alone and it moves slowly from one line to the next. Touch the screen and the few controls appear. Drag to move, pinch to come closer, tap a flower or star to read it.</p>
       <h3>What is real in this prototype</h3>
       <p>Other people’s lines are samples written for the prototype, and so are their translations. New arrivals are simulated.</p>
       <p>What you write is kept in this browser and is not sent anywhere. In the real app, shared lines are checked before anyone sees them. There is no translation service here, so your own lines are not translated.</p>
       <h3>For reviewing</h3>
-      <p>These open a temporary place and leave yours untouched: <a href="?garden=empty">an empty one</a>, <a href="?garden=120">one with 120 lines</a>, <a href="./">back to yours</a>.</p>
+      <p>These open a temporary place and leave yours untouched: <a href="?garden=empty">an empty one</a>, <a href="?garden=50">50 lines</a>, <a href="?garden=500">500 lines</a>, <a href="./">back to yours</a>.</p>
     </div>
   </dialog>
   <script type="module" src="/src/main.ts"></script>
