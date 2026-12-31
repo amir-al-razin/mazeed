@@ -17,7 +17,7 @@ export function ground(u: Record<string, THREE.IUniform>) {
     vec2 w=vec2(cos(p.x*3.1+p.y*1.2+uTime*.9)+.6*cos(p.x*6.7-p.y*2.9-uTime*1.3), cos(p.y*2.3-p.x*1.1+uTime*.7)+.6*cos(p.y*5.9+p.x*3.7+uTime*1.6)+.35*cos(p.y*11.3-p.x*7.1+uTime*2.1))*.013*calm;
     vec3 r=reflect(v, normalize(vec3(w.x,1.,w.y))); float fres=.30+.70*pow(1.-max(-v.y,0.),2.5); vec3 water=mix(vec3(.020,.060,.078), air(normalize(vec3(r.x,abs(r.y),r.z))), fres);
     c=mix(c, water, bank); }
-    gl_FragColor=vec4(haze(c,vW,.0135),1.); }`));
+    gl_FragColor=vec4(haze(c*1.22,vW,.0135),1.); }`));
 }
 /** Grass that always surrounds the viewer: blades wrap around as you move, so the field has no edge. */
 export function grass(u: Record<string, THREE.IUniform>, count: number, size: number, blade: { h: number; w: number }) {
@@ -32,7 +32,7 @@ export function grass(u: Record<string, THREE.IUniform>, count: number, size: nu
     float wide=mix(.011,uBlade.y,smoothstep(5.,24.,distance(vec2(q),uEye.xz))); vec3 p=vec3(position.x*wide*(.7+.6*iO.w), t*uBlade.x*s, 0.); p.xz=vec2(p.x*dir.x, p.x*dir.y*.5); p.xz+=vec2(-dir.y,dir.x)*t*t*.34*uBlade.x*s; p.x+=wind*.16*t*t*uBlade.x;
     vec3 w=vec3(q.x,hill(q)-.02,q.y)+p*step(.04,s); vW=w; vT=t; vS=clump*.6+iO.z*.4; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`, `
   varying float vT, vS; varying vec3 vW; void main(){ vec3 v=normalize(vW-uEye); float back=pow(max(dot(v,SUN),0.),3.);
-    vec3 c=mix(vec3(.040,.106,.100), mix(vec3(.112,.232,.178), vec3(.215,.322,.212), vS), vT*vT*.9+.1*vT); c+=vec3(.46,.27,.14)*back*vT*vT*(.25+.45*vS); gl_FragColor=vec4(haze(c,vW,.0135),1.); }`, { side: THREE.DoubleSide }));
+    vec3 c=mix(vec3(.040,.106,.100), mix(vec3(.112,.232,.178), vec3(.215,.322,.212), vS), vT*vT*.9+.1*vT); c=c*1.24+vec3(.56,.33,.16)*back*vT*vT*(.25+.45*vS); gl_FragColor=vec4(haze(c,vW,.0135),1.); }`, { side: THREE.DoubleSide }));
   m.frustumCulled = false; return m;
 }
 /** Small wild flowers that belong to nobody. They fill the meadow and are never tapped. */

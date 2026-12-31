@@ -1,17 +1,17 @@
 /** Languages a person can write in. The opening is only a suggestion they can edit or delete. */
-export interface Lang { code: string; own: string; english: string; opening: string; hint: string }
+export interface Lang { code: string; own: string; english: string; opening: string }
 export const LANGS: Lang[] = [
-  { code: 'en', own: 'English', english: 'English', opening: 'Alhamdulillah for ', hint: 'the first sip of water this morning' },
-  { code: 'ar', own: 'العربية', english: 'Arabic', opening: 'الحمد لله على ', hint: '' },
-  { code: 'bn', own: 'বাংলা', english: 'Bangla', opening: 'আলহামদুলিল্লাহ, ', hint: '' },
-  { code: 'ur', own: 'اردو', english: 'Urdu', opening: 'الحمد للہ، ', hint: '' },
-  { code: 'tr', own: 'Türkçe', english: 'Turkish', opening: 'Elhamdülillah, ', hint: '' },
-  { code: 'id', own: 'Bahasa Indonesia', english: 'Indonesian', opening: 'Alhamdulillah, ', hint: '' },
-  { code: 'ms', own: 'Bahasa Melayu', english: 'Malay', opening: 'Alhamdulillah, ', hint: '' },
-  { code: 'fr', own: 'Français', english: 'French', opening: 'Al hamdoulillah pour ', hint: '' },
-  { code: 'es', own: 'Español', english: 'Spanish', opening: 'Alhamdulillah por ', hint: '' },
-  { code: 'de', own: 'Deutsch', english: 'German', opening: 'Alhamdulillah für ', hint: '' },
-  { code: 'und', own: 'Another language', english: 'another language', opening: '', hint: '' },
+  { code: 'en', own: 'English', english: 'English', opening: 'Alhamdulillah for ' },
+  { code: 'ar', own: 'العربية', english: 'Arabic', opening: 'الحمد لله على ' },
+  { code: 'bn', own: 'বাংলা', english: 'Bangla', opening: 'আলহামদুলিল্লাহ, ' },
+  { code: 'ur', own: 'اردو', english: 'Urdu', opening: 'الحمد للہ، ' },
+  { code: 'tr', own: 'Türkçe', english: 'Turkish', opening: 'Elhamdülillah, ' },
+  { code: 'id', own: 'Bahasa Indonesia', english: 'Indonesian', opening: 'Alhamdulillah, ' },
+  { code: 'ms', own: 'Bahasa Melayu', english: 'Malay', opening: 'Alhamdulillah, ' },
+  { code: 'fr', own: 'Français', english: 'French', opening: 'Al hamdoulillah pour ' },
+  { code: 'es', own: 'Español', english: 'Spanish', opening: 'Alhamdulillah por ' },
+  { code: 'de', own: 'Deutsch', english: 'German', opening: 'Alhamdulillah für ' },
+  { code: 'und', own: 'Another language', english: 'another language', opening: '' },
 ];
 export const langOf = (code: string) => LANGS.find((l) => l.code === code) ?? LANGS[LANGS.length - 1];
 export const defaultLang = () => {

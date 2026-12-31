@@ -26,19 +26,19 @@ Add these to the live address or the local one. They can be combined with `&`.
 | --- | --- |
 | The plain address | The real garden |
 | `?look=sky` or `?look=garden` | Where to begin. Otherwise it remembers the last one |
-| `?garden=empty` | Mine, with nothing in it |
-| `?garden=5`, `50`, `500` | Mine, with that many lines |
+| `?garden=empty`, `5`, `50`, `500` | While developing only: Mine, with nothing or that many made-up lines from `tests/samples.ts` |
 | `?quality=0` to `4` | A fixed drawing quality, full to lightest. Otherwise it adapts to the device |
 
-The two `garden` addresses use temporary entries and never touch what you wrote. To start over, clear this site's storage. The first version, a painted album page, is the git tag `v1-album-garden`.
+The two `garden` addresses use temporary entries and never touch what you wrote. To start over, clear this site's storage. Earlier versions are git tags: `v1-album-garden`, `v2-on-device`, `v3-calm`.
 
 ## Direction
 
 - **One place, two worlds.** A meadow by a stream just after sunset, and the sky over it. Garden and Sky are not separate screens: you look up or down. Every line is one flower and one star, in the same position in both.
-- **One line at a time.** The words are the centre of the screen, in open sky, with their own flower or star just beneath. Every other line recedes to a faint light, and with many lines only a few are drawn as more than dust, so more never looks busier.
-- **Almost nothing at rest.** Only Write stays. Touch the screen, move the mouse or use the keyboard and the menu, Me too and Translate appear, then leave again.
-- **Slow.** Left alone, it moves from one line to the next with long pauses. Any touch takes over. "Stay still" in the menu stops it.
-- **Me too** is a thread of light from one line to a new one. It shows for a few breaths and fades. There are no counts.
+- **Lines pop up.** With no touch, a few lines at a time show themselves above their own flower or star, stay long enough to read, then make way for others. They come round in turn, longest ago first. They never overlap each other, the controls or an open line. With few lines the pauses are longer, and nothing is called new unless it has just arrived.
+- **One open at a time.** An opened line is the centre of the screen, in large words, with its flower opening or its star growing brighter beneath.
+- **The way around is always visible.** Garden or Sky at the top; All lines, Write yours and Mine at the bottom; Previous, Next, Me too and Close with an open line. Less used things are in the menu.
+- **Nothing drawn in the world.** Flowers, grass, stars with a soft glow, fireflies, seeds on the wind. No ornaments, lines or symbols.
+- **Me too** sends a few seeds from one flower to a new one of your own. There are no counts.
 - **Words.** The original is the main text, in its own script and face. A translation opens underneath on tap and is labelled as one.
 
 Three studies were compared on a 390px screen first (`shots/studies`): the meadow, the sky, and one great tree whose blossoms were the entries. The tree was dropped: its blossoms merge into a mass that cannot be tapped or told apart.
@@ -52,7 +52,7 @@ Three studies were compared on a 390px screen first (`shots/studies`): the meado
 - Every shared line has its own random key, kept on the writer's device and hashed on the server. Nothing ties two lines to one person.
 - Links and contact details are refused. Distress, insults, spam and repeats are flagged for the reviewer. Limits count a hash of the address made with a salt that is thrown away within two days.
 - Changes arrive on a private Realtime channel that only the database can send to. The page also looks again every few minutes.
-- The garden loads about 44 lines and never holds more than 60. Starter lines, marked as written by us, fill an empty garden and leave as real ones come.
+- The garden loads about 44 lines and never holds more than 60. Only real, approved lines are shown. An empty garden says that it is waiting for its first.
 - `functions/translate` is off until a provider and key are set. Google, Azure and Claude are in `providers.ts`; `terms.ts` keeps words of worship out of the machine's hands.
 - A private line never leaves the device unless the person signs in.
 
@@ -67,7 +67,7 @@ node --test --test-force-exit tests/screen.test.mjs  # screening and limits
 npx deno test -A --config supabase/functions/translate/deno.json tests/translate.test.ts
 ```
 
-`shots/s-real1.mjs` to `s-real4.mjs` walk through the app against the local server. `s-hosted.mjs` does it against the published one and takes back what it wrote. `MAZEED_HOSTED=<ref>` points the first two at a hosted project, and they refuse unless it is empty.
+`shots/s-real1.mjs` to `s-real4.mjs` walk through the app against the local server. `s-hosted.mjs` does it against the published one and takes back what it wrote, without publishing it. `MAZEED_HOSTED=<ref>` points the first two at a hosted project, and they refuse unless it is empty.
 
 ## The verse
 
@@ -78,7 +78,7 @@ Qur'an 14:7, quoted in part: لَئِن شَكَرْتُمْ لَأَزِيدَ�
 - Pixels, then grass, are reduced in steps when frames run slow. When nothing but the wind moves, half the frames are drawn.
 - three.js loads after the opening text is on screen.
 - `prefers-reduced-motion`: no drifting, no wind, cuts instead of camera moves.
-- "Read as a list" in the menu has every line as plain text. Without WebGL the list opens by itself.
+- "All lines" has every line as plain text. Without WebGL the list opens by itself.
 - Keyboard: arrows move, `+` and `-` zoom, Enter opens the nearest line, `0` shows everything, Escape closes.
 
 ## Code
@@ -88,7 +88,8 @@ Qur'an 14:7, quoted in part: لَئِن شَكَرْتُمْ لَأَزِيدَ�
 | `src/world/world.ts` | Camera, gestures' effect, growth, quality, picking |
 | `src/world/layout.ts` | The one plan that garden and sky share |
 | `src/world/meadow.ts`, `flowers.ts`, `heavens.ts`, `stars.ts` | What is drawn |
-| `src/main.ts` | Flow, the open line, being carried, arrivals, writing, list |
+| `src/previews.ts` | Which lines show themselves, where and for how long |
+| `src/main.ts` | Flow, the open line, arrivals, writing, list |
 | `src/server.ts`, `src/shares.ts`, `src/sync.ts` | The server, shared lines and their keys, the optional account |
 | `src/pages/review.ts` | The review page |
 | `src/ritual.ts` | Words becoming a light |

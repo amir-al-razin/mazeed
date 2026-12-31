@@ -1,5 +1,5 @@
 /**
- * Sample gratitudes written for the prototype. Nobody posted these.
+ * Made-up lines, for tests only. Nobody posted these, and they are never part of the app.
  * Each group is a chain: the first line, then the lines it reminded others of.
  * Lines are kept as a person might really type them, in their own language,
  * with or without an opening phrase. `en` is a prewritten translation.

@@ -14,7 +14,7 @@
   <meta property="og:image" content="https://amir-al-razin.github.io/mazeed/share-garden.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="A meadow of flowers beside a stream just after sunset, joined by thin threads of light, titled Mazeed">
+  <meta property="og:image:alt" content="A meadow of flowers beside a stream just after sunset, titled Mazeed">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#0a1a26">
   <link rel="icon" href="/seed.svg" type="image/svg+xml">
@@ -22,17 +22,17 @@
 </head>
 <body>
   <main class="world" id="world" tabindex="-1">
-    <canvas id="gl" tabindex="-1" role="application" aria-label="The garden and the sky. Arrow keys move, plus and minus come closer or go further, Enter opens a line, and Enter again another. 0 shows everything. The menu has all lines as a list."></canvas>
+    <canvas id="gl" tabindex="-1" role="application" aria-label="The garden and the sky. Arrow keys move, plus and minus come closer or go further, Enter opens a line, 0 shows everything from afar. The All lines button has every line as a list."></canvas>
     <header class="top" id="top">
       <h1 class="mark">Mazeed <span lang="ar" dir="rtl" class="mark-ar">مزيد</span></h1>
-      <button type="button" class="t wakes" id="menu" aria-expanded="false" aria-controls="menu-items">Menu</button>
+      <div class="pair" role="group" aria-label="Where to look">
+        <button type="button" id="to-garden" aria-pressed="true">Garden</button>
+        <button type="button" id="to-sky" aria-pressed="false">Sky</button>
+      </div>
+      <button type="button" class="t" id="menu" aria-expanded="false" aria-controls="menu-items">Menu</button>
       <div class="menu" id="menu-items" hidden>
-        <button type="button" id="turn"></button>
-        <button type="button" id="own"></button>
-        <button type="button" id="next">Another line</button>
-        <button type="button" id="whole">See everything</button>
+        <button type="button" id="whole">See it from afar</button>
         <button type="button" id="pause"></button>
-        <button type="button" id="list">Read as a list</button>
         <button type="button" id="report" hidden>Report this line</button>
         <button type="button" id="about">About Mazeed</button>
       </div>
@@ -41,22 +41,35 @@
     <section class="opening" id="opening">
       <blockquote>
         <p class="ayah" lang="ar" dir="rtl">لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ</p>
-        <p class="meaning">If you are grateful, <br>I will surely increase you</p>
+        <p class="meaning">If you are grateful, I will surely increase you</p>
       </blockquote>
-      <p class="cite">From Qur’an 14:7, Ibrahim</p>
-      <p class="lede">Write one thing you are grateful to Allah for.</p>
-      <button type="button" class="solid" id="enter">Come in</button>
+      <p class="cite">Qur’an 14:7</p>
+      <p class="lede" id="lede">A garden where people share what they are grateful to Allah for.</p>
     </section>
 
+    <p class="where" id="where" hidden>Only yours</p>
     <section class="empty" id="empty" hidden>
-      <h2>Nothing here yet</h2>
-      <p>Start with something small from today. It will be here on a day you need it.</p>
+      <h2></h2>
+      <p></p>
     </section>
+
+    <div class="previews" id="previews" role="group" aria-label="Lines showing now"></div>
 
     <article class="cap" id="cap" aria-label="The open line"></article>
+    <button type="button" class="plate close" id="close"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>Close</button>
+    <div class="nav" id="nav">
+      <button type="button" class="plate" id="prev"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>Previous</button>
+      <div class="acts" id="acts"></div>
+      <button type="button" class="plate" id="next">Next<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+    </div>
 
     <p class="net" id="net" role="status"></p>
-    <button type="button" class="write" id="write">Write</button>
+    <p class="hint" id="hint" hidden></p>
+    <nav class="dock" id="dock" aria-label="Mazeed">
+      <button type="button" id="list">All lines</button>
+      <button type="button" class="solid" id="write">Write yours</button>
+      <button type="button" id="own">Mine</button>
+    </nav>
   </main>
   <p class="sr" id="say" role="status"></p>
   <canvas id="fx" aria-hidden="true" hidden></canvas>
@@ -105,14 +118,13 @@
       <blockquote><p class="ayah" lang="ar" dir="rtl">لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ</p><p>If you are grateful, I will surely increase you</p></blockquote>
       <h3>How it works</h3>
       <p>Every line is a flower in the garden and a star in the sky. They are the same lines in the same places, so you can look up or down whenever you like.</p>
-      <p>When a line reminds somebody of a blessing of their own, a thread of light runs from it to a new one, then fades.</p>
-      <p>People write in their own language and their words stay as they wrote them. Open a line and tap its words to read a translation.</p>
-      <p>Leave it alone and it moves slowly from one line to the next. Touch the screen and the few controls appear. Drag to move, pinch to come closer, tap a flower or star to read it.</p>
+      <p>Lines show themselves a few at a time, each above its own flower or star. Tap one to read it whole, then go on to the next, or close it.</p>
+      <p>People write in their own language and their words stay as they wrote them. When a line reminds somebody of a blessing of their own, seeds drift from its flower to a new one.</p>
+      <p>Drag to look around, pinch or scroll to come closer. Every line is also in All lines, as plain text.</p>
       <h3>What is shared, and what is not</h3>
       <p>What you keep private stays on this device. It goes to our server only if you sign in to keep your garden on several devices.</p>
-      <p>A line you share is sent without your name. A person reads it before anyone else can see it, and you can take it back whenever you like from Only mine, in the list.</p>
+      <p>A line you share is sent without your name. A person reads it before anyone else can see it, and you can take it back whenever you like: open Mine, then My list.</p>
       <p>When you say me too, the writer may learn that their line reminded someone. Nobody is told who, or how many.</p>
-      <p>Until enough people have shared, a few starter lines written by us keep the place company. They say so, and they leave as real ones come.</p>
       <p>Translations are made by a machine and can be wrong. The writer’s own words always come first.</p>
       <p><a href="privacy.html">Privacy</a> <span aria-hidden="true">&nbsp;</span> <a href="terms.html">Terms</a></p>
     </div>

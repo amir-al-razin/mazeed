@@ -78,14 +78,14 @@ export const flowerMaterial = (uniforms: Record<string, THREE.IUniform>) => new 
   mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
   void main(){
     float seed=iA.x, H=iA.y, S=iA.z*uSmall, g=iA.w; float part=floor(aInfo.x+.05);
-    float up=smoothstep(0.,.55,g), open=smoothstep(.48,1.,g);
+    float up=smoothstep(0.,.55,g), open=smoothstep(.48,1.,g)*mix(.66,1.04,smoothstep(0.,1.,iB.w));
     float gust = sin(uTime*.9 + iPos.x*.35 + iPos.z*.22)*.5 + sin(uTime*1.7+seed*40.)*.22;
     vec2 lean = iB.xy + vec2(gust*.055, gust*.02);
     vec3 p, n=normal; float h=H*up;
     // Neighbours standing in front of the open one bow out of the way.
     vec3 q=iPos+vec3(0.,h,0.); float clear=1.-uSel.w*(1.-smoothstep(.02,.25,iB.w))*(1.-smoothstep(.07,.17,acos(clamp(dot(normalize(q-uEye),normalize(uSel.xyz-uEye)),-1.,1.))))*smoothstep(-.2,.5,distance(uSel.xyz,uEye)-distance(q,uEye)); clear=min(clear, 1.-uSel.w*(1.-smoothstep(.02,.25,iB.w))*smoothstep(.4,1.6,distance(uSel.xyz,uEye)-distance(q,uEye))); S*=mix(.02,1.,clear); H*=mix(.12,1.,clear); h=H*up;
     if(part<1.5){ p=position; float fat = mix(1., 1.6, uSmall-1.); p.xz*=part<.5?fat*(.5+.5*up):up; p.y*= part<.5 ? h : mix(H,.9,.55)*up; p.xz += lean*p.y*p.y/max(H,.1); }
-    else { p=mix(aBud, position, open); p*=S*mix(.32,1.,smoothstep(.36,.95,g))*step(.2,g)*smoothstep(1.7,3.7,distance(iPos+vec3(0,h,0),uEye)); p.xz=rot(seed*6.283)*p.xz; n.xz=rot(seed*6.283)*n.xz;
+    else { p=mix(aBud, position, open); p*=S*(1.+.16*iB.w)*mix(.32,1.,smoothstep(.36,.95,g))*step(.2,g)*smoothstep(1.7,3.7,distance(iPos+vec3(0,h,0),uEye)); p.xz=rot(seed*6.283)*p.xz; n.xz=rot(seed*6.283)*n.xz;
       float t=iB.z; p.yz=rot(-t)*p.yz; n.yz=rot(-t)*n.yz; float r=lean.x*1.1; p.xy=rot(r)*p.xy; p += vec3(lean.x*h, h, lean.y*h); }
     vec4 w = vec4(p+iPos,1.); vW=w.xyz; vN=n; vI=aInfo; vCol=iCol; vDeep=iDeep; vLit=iB.w; gl_Position = projectionMatrix*viewMatrix*w;
   }`,
@@ -99,7 +99,7 @@ export const flowerMaterial = (uniforms: Record<string, THREE.IUniform>) => new 
     else if(part<2.5){ float e=abs(vI.z), vein=.5+.5*cos(vI.z*19.); c=mix(vDeep, vCol, smoothstep(.0,.55,vI.y+tone*1.2)); c*=1.-.09*vein*(1.-vI.y*.7); c=mix(c, c*1.10+.02, smoothstep(.5,1.,max(e,vI.y)));
       c*=vec3(.36,.40,.46)+vec3(.24,.26,.30)*sky+vec3(.17,.17,.18)*front; c+=vCol*vec3(.80,.52,.36)*through*(.22+.45*back); }
     else { c=mix(vec3(.26,.16,.07), vec3(.86,.68,.38), vI.y)*(.6+.4*sky); }
-    c=mix(mix(vec3(dot(c,vec3(.33))),c,.72)*uDim, c*.80, vLit);
+    c=mix(mix(vec3(dot(c,vec3(.33))),c,.72)*uDim, c*(.98+.20*(1.-vI.y)), vLit);
     c=haze(c,vW,.0135); gl_FragColor=vec4(mix(air(normalize(vW-uEye)),c,uFade),1.);
   }`,
 });

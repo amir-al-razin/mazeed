@@ -2,7 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { visitor, person, share, decide, secret, sql, clean } from './local.mjs';
-import { SAMPLES } from '../src/samples.ts';
+import { SAMPLES } from './samples.ts';
 let R; before(async () => { clean(); R = await person(true); }); after(() => clean());
 const screen = (list) => JSON.parse(sql(`select json_agg(private.screen(t) order by n) from json_array_elements_text($q$${JSON.stringify(list)}$q$::json) with ordinality x(t, n)`));
 

@@ -3,15 +3,17 @@ import { clamp, lerp } from '../util';
 import { KINDS, flowerGeometry, flowerMaterial } from './flowers';
 import { backdropStars, dirOf, dome, dust, grain } from './heavens';
 import { ground, grass, wild } from './meadow';
-import { heartPoints, setInst, setPts, starMesh, threadMesh } from './stars';
+import { fireflies, heartPoints, seedPoints, setInst, setPts, starMesh } from './stars';
 import { hill, streamX } from './field';
 import type { Spot } from './layout';
 
 export interface Node {
-  id: string; text: string; lang: string; en?: string; at: Spot; kind: number; hue: number; seed: number;
-  chain?: number; step?: number; parent?: string; mine?: boolean; shared?: boolean; date?: number; fromOther?: boolean;
+  id: string; text: string; lang: string; at: Spot; kind: number; hue: number; seed: number;
+  parent?: string; mine?: boolean; shared?: boolean; date?: number; fromOther?: boolean;
   /** line: a real one from the shared garden. tr: its translation, once asked for. */
   line?: boolean; tr?: string;
+  /** It came while someone was here. */
+  new?: boolean;
   g: number; delay: number; rate: number; gone?: boolean;
   /** glow: being looked at now. gain: how many it has reminded, eased towards `gave`. */
   glow: number; gain: number; gave: number;
@@ -32,10 +34,12 @@ export class World {
   view: View = { x: 0, z: 4, d: 15, az: 0, el: 40 * D, fov: MAXFOV };
   shift = 0; shiftTo = 0; frames: ((now: number, dt: number) => void)[] = []; fps = 60; level = 0;
   private r: THREE.WebGLRenderer; private cam = new THREE.PerspectiveCamera(FOV, 1, 0.12, 1000); private sceneG = new THREE.Scene();
-  private u: Record<string, THREE.IUniform>; private flowers: THREE.Mesh[]; private stars: THREE.Mesh; private hearts: THREE.Points; private tG: THREE.Mesh; private tS: THREE.Mesh; private grasses: THREE.Mesh[]; private full: number[]; private land: THREE.Mesh; private wild: THREE.Points;
+  private u: Record<string, THREE.IUniform>; private flowers: THREE.Mesh[]; private stars: THREE.Mesh; private hearts: THREE.Points; private seeds: THREE.Points; private flies: THREE.Points; private grasses: THREE.Mesh[]; private full: number[]; private land: THREE.Mesh; private wild: THREE.Points;
   private dirty = true; private byId = new Map<string, Node>(); private wide = 1; private fly: { from: View; to: View; t0: number; ms: number; out: number; done: (ok: boolean) => void } | null = null;
   private turn: { a: number; b: number; t0: number; ms: number } | null = null; private vel = { x: 0, y: 0 }; private last = 0; private lastT = 0; private slow: number[] = []; private skipped = false; private busyUntil = 0; private settled = 0;
-  opening = 1; private openTo = 1;
+  opening = 0; private openTo = 0;
+  /** Lines that are showing themselves now. Their flowers open a little. */
+  up = new Set<string>();
   /** Fixed quality, for reviewing: ?quality=0 (full) to 4 (lightest). */
   private fixed = new URLSearchParams(location.search).get("quality");
 
@@ -44,8 +48,8 @@ export class World {
     const V2 = THREE.Vector2, V3 = THREE.Vector3; this.u = { uTime: { value: 0 }, uEye: { value: new V3() }, uAt: { value: new V3() }, uFade: { value: 1 }, uSmall: { value: 1 }, uPx: { value: 1 }, uZoom: { value: 0 }, uSky: { value: 0 }, uOpen: { value: 1 }, uDim: { value: 1 }, uSel: { value: new THREE.Vector4(0, 0, 0, 0) }, uRes: { value: new V2(1, 1) }, uDust: { value: dust() }, uGrain: { value: grain() } };
     const u = this.u; this.grasses = [grass(u, 24000, 19, { h: 0.46, w: 0.014 }), grass(u, 14000, 64, { h: 0.5, w: 0.042 })]; this.full = [24000, 14000]; this.land = ground(u); this.wild = wild(u, 1500, 60);
     this.flowers = KINDS.map((k) => { const m = new THREE.Mesh(flowerGeometry(k), flowerMaterial(u)); m.frustumCulled = false; return m; });
-    this.stars = starMesh(u); this.hearts = heartPoints(u); this.tG = threadMesh(u); this.tS = threadMesh(u); (this.tS.material as THREE.ShaderMaterial).uniforms.uMode.value = 1; (this.tS.material as THREE.ShaderMaterial).depthTest = false;
-    this.sceneG.add(dome(u), backdropStars(u, 900), this.land, ...this.grasses, this.wild, ...this.flowers, this.tG, this.hearts, this.tS, this.stars);
+    this.stars = starMesh(u); this.hearts = heartPoints(u); this.seeds = seedPoints(u); this.flies = fireflies(u, 46, 46);
+    this.sceneG.add(dome(u), backdropStars(u, 900), this.land, ...this.grasses, this.wild, ...this.flowers, this.hearts, this.flies, this.seeds, this.stars);
     const gl = this.r.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
     this.level = /swiftshader|llvmpipe|software|basic render/i.test(name) ? 4 : 0; if (this.fixed) this.level = clamp(Number(this.fixed), 0, 4); this.resize(); new ResizeObserver(() => this.resize()).observe(cv);
     cv.addEventListener('webglcontextlost', (e) => e.preventDefault()); cv.addEventListener('webglcontextrestored', () => (this.dirty = true));
@@ -80,6 +84,17 @@ export class World {
   touch() { this.dirty = true; }
   // ---- views ----
   whole(): Partial<View> { const t = Math.tan((FOV / 2) * D), a = this.w / this.h; return this.look === 'garden' ? { x: 0, z: -3, d: clamp(Math.max((this.hw * 0.98) / (t * a), 27), 24, 50) * this.scope } : { az: 0, el: 40 * D, fov: Math.max(40, MAXFOV * Math.pow(this.scope, 0.75)) }; }
+  /** Where a person usually stands: near enough to tell the flowers apart, far enough to see several. */
+  rest(n?: { at: Spot } | null): Partial<View> { if (this.look === 'garden') { const g = n ? this.ground(n) : { x: 0, z: 3 }; return { x: g.x * 0.8, z: Math.min(9, g.z + 1.5), d: 19 * Math.max(0.58, this.scope) }; } const s = n ? this.heaven(n) : { az: 0, el: 38 * D }; return { az: s.az * 0.8, el: s.el, fov: 66 }; }
+  /** The place from which most lines can be seen, counting each by what it is worth just now. */
+  vista(worth: (n: Node) => number, clear: { top: number; bottom: number }): Partial<View> | null {
+    const all = this.nodes.filter((n) => !n.gone), was = { ...this.view }, sh = this.shift, tilt = this.tilt; if (!all.length) return null; let best: Partial<View> | null = null, bs = 0; this.shift = this.shiftTo; this.tilt = this.look === 'sky' ? 1 : 0;
+    const tries = all.length > 40 ? all.filter((_, i) => i % Math.ceil(all.length / 40) === 0) : all, near = all.length > 160 ? all.filter((_, i) => i % Math.ceil(all.length / 160) === 0) : all;
+    for (const t of tries) { const v = this.rest(t); this.view = this.bound({ ...was, ...v }); this.aim(); let sc = 0; for (const n of near) { const s = this.screen(n); if (s.front && s.x > 24 && s.x < this.w - 24 && s.y > clear.top && s.y < this.h - clear.bottom) sc += worth(n) * (0.8 + (0.3 * s.y) / this.h); } if (sc > bs) { bs = sc; best = v; } }
+    this.view = was; this.shift = sh; this.tilt = tilt; this.aim(); return best;
+  }
+  /** Too much is moving for something new to appear. */
+  get moving() { return !!this.fly || !!this.turn || this.held || Math.hypot(this.vel.x, this.vel.y) > 30 || Math.abs(this.shift - this.shiftTo) > 6; }
   /** How much of the plan is in use: a small garden is seen from nearer. */
   scope = 1; paused = false;
   isWhole() { const v = this.view, w = this.whole(); return this.look === 'garden' ? v.d > w.d! * 0.86 : v.fov > w.fov! * 0.89; }
@@ -100,10 +115,9 @@ export class World {
   get flying() { return !!this.fly; }
   /** Look up at the sky, or back down to the garden, keeping hold of the same entry. */
   turnTo(look: Look, keep?: Node | null) {
-    if (look === this.look) return; this.stop(); this.look = look; const v = keep ? this.to(keep, 0.8) : this.whole(); if (!keep && look === 'garden') v.d = 15, v.z = 3; this.view = this.bound({ ...this.view, ...v });
-    if (this.reduced) { this.tilt = look === 'sky' ? 1 : 0; this.fade(); } else this.turn = { a: this.tilt, b: look === 'sky' ? 1 : 0, t0: performance.now(), ms: 4200 };
+    if (look === this.look) return; this.stop(); this.look = look; const v = keep ? this.to(keep, 0.8) : this.rest(); this.view = this.bound({ ...this.view, ...v });
+    if (this.reduced) { this.tilt = look === 'sky' ? 1 : 0; this.fade(); } else this.turn = { a: this.tilt, b: look === 'sky' ? 1 : 0, t0: performance.now(), ms: 3000 };
   }
-  enter() { this.openTo = 0; if (this.reduced) this.opening = 0; }
   // ---- hands ----
   drag(dx: number, dy: number) {
     const v = this.view; if (this.look === 'garden') { const k = (2 * v.d * Math.tan((FOV / 2) * D)) / this.h; v.x -= dx * k; v.z -= (dy * k) / Math.max(0.42, Math.sin(this.pitch(v.d))); }
@@ -140,18 +154,22 @@ export class World {
     this.shift = this.reduced ? this.shiftTo : lerp(this.shift, this.shiftTo, 1 - Math.exp(-1.6 * dt)); this.opening += Math.sign(this.openTo - this.opening) * Math.min(Math.abs(this.openTo - this.opening), dt / 2.6);
   }
   held = false;
-  private place() {
+  /** Point the camera. */
+  private aim() {
     const v = this.view, p = this.pitch(v.d), c = this.cam, o = ease(this.opening), s = this.tilt, ty = hill(v.x, v.z) + 0.72; c.position.set(v.x, ty + Math.sin(p) * v.d, v.z + Math.cos(p) * v.d); c.position.y = Math.max(c.position.y, hill(c.position.x, c.position.z) + 1.05);
     const down = -Math.atan2(c.position.y - ty, Math.cos(p) * v.d), yaw = lerp(0, v.az, s); let pitch = lerp(down, v.el, s), fov = lerp(FOV, v.fov, s); pitch = lerp(pitch, 15 * D, o); fov = lerp(fov, 62, o);
     c.rotation.set(pitch, -yaw, 0, 'YXZ'); c.fov = fov; if (Math.abs(this.shift) > 0.5) c.setViewOffset(this.w, this.h, 0, this.shift, this.w, this.h); else { if (c.view?.enabled) c.clearViewOffset(); c.updateProjectionMatrix(); } c.updateMatrixWorld();
+  }
+  private place() {
+    this.aim(); const v = this.view, c = this.cam, o = ease(this.opening), s = this.tilt;
     const u = this.u; (u.uEye.value as THREE.Vector3).copy(c.position); (u.uAt.value as THREE.Vector3).set(v.x, 0, lerp(v.z, c.position.z - 9, 0.35)); u.uOpen.value = o; u.uDim.value += ((this.lit ? 0.42 : 1 - 0.55 * o) - u.uDim.value) * 0.03; const sel = this.get(this.lit ?? '') , S4 = u.uSel.value as THREE.Vector4; if (sel) { const q = this.headOf(sel); S4.set(q.x, q.y, q.z, sel.glow); } else S4.w *= 0.9; u.uSky.value = Math.max(clamp((s - 0.15) / 0.7), 0.3 + o * 0.4); u.uZoom.value = clamp((70 - v.fov) / (70 - 28)) * s;
     // The far whole view needs slightly fuller flowers; when looking up, the meadow is not drawn at all.
-    u.uSmall.value = 1 + clamp((v.d - 9) / 30) * 0.35; const low = s < 0.97; for (const m of [...this.flowers, this.hearts, this.tG]) m.visible = low; this.grasses[0].visible = low && v.d < 22; this.grasses[1].visible = this.wild.visible = low;
+    u.uSmall.value = 1 + clamp((v.d - 9) / 30) * 0.35; const low = s < 0.97; for (const m of [...this.flowers, this.hearts, this.seeds, this.flies]) m.visible = low; this.grasses[0].visible = low && v.d < 22; this.grasses[1].visible = this.wild.visible = low;
   }
   private grow(dt: number) {
     for (const n of this.nodes) {
       if (n.delay > 0) { n.delay -= dt; continue; } const want = n.gone ? 0 : 1; if (n.g !== want) { n.g = this.reduced ? want : clamp(n.g + Math.sign(want - n.g) * dt * n.rate); this.dirty = true; if (n.gone && n.g <= 0) { this.remove(n); continue; } }
-      const l = n.id === this.lit ? 1 : 0, d = l - n.glow; if (Math.abs(d) > 0.004) { n.glow += d * (this.reduced ? 1 : 1 - Math.exp(-1.3 * dt)); this.dirty = true; } else n.glow = l;
+      const l = n.id === this.lit ? 1 : this.up.has(n.id) ? 0.5 : 0, d = l - n.glow; if (Math.abs(d) > 0.004) { n.glow += d * (this.reduced ? 1 : 1 - Math.exp(-1.3 * dt)); this.dirty = true; } else n.glow = l;
       if (n.gain !== n.gave) { n.gain = this.reduced ? n.gave : n.gain < n.gave ? Math.min(n.gave, n.gain + dt / 2.6) : n.gave; this.dirty = true; }
     }
     for (const t of this.threads) {
@@ -164,20 +182,25 @@ export class World {
   }
   lit: string | null = null; private litAge = 0; private litWas: string | null = null;
   /** With many lines, only a few stand out. The rest are the faintest dust, so more never means busier. */
-  private present(n: Node) { return n.id === this.lit || n.glow > 0.02 || n.g < 1 || fr(n.seed * 0.000417) < (this.w < 700 ? 24 : 36) / Math.max(1, this.nodes.length); }
+  private present(n: Node) { return n.id === this.lit || n.glow > 0.02 || n.g < 1 || this.base(n); }
+  private base(n: Node) { return fr(n.seed * 0.000417) < (this.w < 700 ? 24 : 36) / Math.max(1, this.nodes.length); }
+  /** Drawn as a flower or a clear star just now, rather than as dust. */
+  stands(n: Node) { return this.present(n); }
+  /** How far its flower or star reaches on the screen, in points. */
+  reach(n: Node) { if (this.look === 'sky') return 5; const p = this.headOf(n); return clamp((0.42 * this.h) / (2 * Math.tan((FOV / 2) * D) * Math.max(1, p.distanceTo(this.cam.position))), 8, 46); }
   private fill() {
     this.dirty = false; const by: { P: number[]; A: number[]; B: number[]; C: number[]; E: number[] }[] = KINDS.map(() => ({ P: [], A: [], B: [], C: [], E: [] })), hp: number[] = [], ha: number[] = [], hb: number[] = [], S = { d: [] as number[], c: [] as number[], a: [] as number[], l: [] as number[] };
     for (const n of this.nodes) {
-      const here = this.present(n);
-      const p = this.ground(n), k = by[n.kind % KINDS.length], h = HUES[n.hue % HUES.length], T = this.tall(n), l = this.lean(n), s1 = fr(n.seed * 0.000317), size = (0.68 + fr(n.seed * 0.00019) * 0.2) * (1 + 0.12 * Math.min(3, n.gain)), A = [s1, T, size, n.g], B = [l[0], l[1], 0.42 + fr(n.seed * 0.00057) * 0.4, n.glow];
+      const here = this.present(n), g = this.base(n) || n.g < 1 || n.gone ? n.g : n.g * clamp(Math.max(0.3, n.glow / 0.42));
+      const p = this.ground(n), k = by[n.kind % KINDS.length], h = HUES[n.hue % HUES.length], T = this.tall(n), l = this.lean(n), s1 = fr(n.seed * 0.000317), size = (0.68 + fr(n.seed * 0.00019) * 0.2) * (1 + 0.12 * Math.min(3, n.gain)), A = [s1, T, size, g], B = [l[0], l[1], 0.42 + fr(n.seed * 0.00057) * 0.4, n.glow];
       if (here) { k.P.push(p.x, p.y, p.z); k.A.push(...A); k.B.push(...B); k.C.push(h[0].r, h[0].g, h[0].b); k.E.push(h[1].r, h[1].g, h[1].b); } hp.push(p.x, p.y, p.z); ha.push(...A); hb.push(...B);
       const q = this.heaven(n), d = dirOf(q.az, q.el); S.d.push(d.x, d.y, d.z); S.c.push(h[2].r, h[2].g, h[2].b); S.a.push(s1, here ? 1 : 0, fr(n.seed * 0.00019), n.g); S.l.push(n.glow);
     }
     this.flowers.forEach((m, i) => { const g = m.geometry as THREE.InstancedBufferGeometry, k = by[i]; setInst(g, 'iPos', new Float32Array(k.P), 3); setInst(g, 'iA', new Float32Array(k.A), 4); setInst(g, 'iB', new Float32Array(k.B), 4); setInst(g, 'iCol', new Float32Array(k.C), 3); setInst(g, 'iDeep', new Float32Array(k.E), 3); g.instanceCount = k.P.length / 3; });
     const hg = this.hearts.geometry; setPts(hg, 'position', new Float32Array(hp), 3); setPts(hg, 'iA', new Float32Array(ha), 4); setPts(hg, 'iB', new Float32Array(hb), 4); hg.setDrawRange(0, hp.length / 3);
     const sg = this.stars.geometry as THREE.InstancedBufferGeometry; setInst(sg, 'iDir', new Float32Array(S.d), 3); setInst(sg, 'iCol', new Float32Array(S.c), 3); setInst(sg, 'iA', new Float32Array(S.a), 4); setInst(sg, 'iLit', new Float32Array(S.l), 1); sg.instanceCount = S.l.length;
-    const a = { f: [] as number[], t: [] as number[] }, b = { f: [] as number[], t: [] as number[] }, c: number[] = [], g: number[] = [];
-    for (const t of this.threads) { if (t.g <= 0 || !t.a) continue; const fade = Math.min(t.from.g, 1) * (t.to.gone ? t.to.g : 1); const p = this.headOf(t.from), q = this.headOf({ ...t.to, g: 1 }), x = this.heaven(t.from), y = this.heaven(t.to); a.f.push(p.x, p.y, p.z); a.t.push(q.x, q.y, q.z); b.f.push(...dirOf(x.az, x.el).toArray()); b.t.push(...dirOf(y.az, y.el).toArray()); const h = HUES[t.from.hue % HUES.length][2]; c.push(h.r * fade, h.g * fade, h.b * fade); g.push(ease(t.g), t.a); }
-    for (const [m, s] of [[this.tG, a], [this.tS, b]] as const) { const G = m.geometry as THREE.InstancedBufferGeometry; setInst(G, 'iFrom', new Float32Array(s.f), 3); setInst(G, 'iTo', new Float32Array(s.t), 3); setInst(G, 'iCol', new Float32Array(c), 3); setInst(G, 'iG', new Float32Array(g), 2); G.instanceCount = g.length / 2; }
+    const sp: number[] = [], st: number[] = [], sk: number[] = [];
+    for (const t of this.threads) { if (t.g <= 0 || !t.a) continue; const p = this.headOf(t.from), q = this.headOf({ ...t.to, g: 1 }); for (let i = 0; i < 18; i++) { sp.push(p.x, p.y, p.z); st.push(q.x, q.y, q.z); sk.push(i / 18, fr(i * 0.61803 + t.to.seed * 0.0001), ease(t.g), t.a * Math.min(1, t.from.g)); } }
+    const G = this.seeds.geometry; setPts(G, 'position', new Float32Array(sp), 3); setPts(G, 'aTo', new Float32Array(st), 3); setPts(G, 'aK', new Float32Array(sk), 4); G.setDrawRange(0, sp.length / 3);
   }
 }

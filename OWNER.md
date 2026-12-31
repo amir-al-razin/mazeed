@@ -17,7 +17,7 @@ Nothing appears in the garden until you choose Share it. Nobody is notified when
 
 ## Good to know about the free plan
 
-- Supabase pauses a free project after a week without use. The garden then shows only the starter lines and says it cannot be reached. Open https://supabase.com/dashboard, choose **mazeed**, and press the button to restore it.
+- Supabase pauses a free project after a week without use. The garden then says that it is not answering. Open https://supabase.com/dashboard, choose **mazeed**, and press the button to restore it.
 - There are no automatic backups. Paid plans have daily ones.
 - Up to 200 people can be connected live at the same moment. The rest still read and write, and see new lines within a few minutes.
 

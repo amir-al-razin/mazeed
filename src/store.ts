@@ -7,7 +7,7 @@ const KEY = 'mazeed.garden.v1';
 const demo = new URLSearchParams(location.search).get('garden');
 let mem: Entry[] | null = null;
 
-export const isDemo = demo !== null;
+export const isDemo = import.meta.env.DEV && demo !== null;
 export function load(): Entry[] {
   if (mem) return mem;
   if (isDemo) return (mem = []);
