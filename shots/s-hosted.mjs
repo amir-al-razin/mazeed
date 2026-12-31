@@ -1,7 +1,7 @@
 // The published build against the hosted project, as a visitor. Shares one line, sees it is safe and held, then takes it back on the page. Nothing is approved, so nobody else ever sees it.
 import { readFileSync } from 'node:fs'; import { randomBytes } from 'node:crypto'; import { createClient } from '@supabase/supabase-js';
 const env = Object.fromEntries(readFileSync('.env.production', 'utf8').split('\n').filter((l) => /^VITE/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
-const D = 'shots/final/popups/', ok = (c, t) => console.log(c ? 'ok  ' : 'FAIL', t), wait = (ms) => new Promise((r) => setTimeout(r, ms)), phone = { dpr: 2, clock: false, touch: true };
+const D = 'shots/final/ai-check/', ok = (c, t) => console.log(c ? 'ok  ' : 'FAIL', t), wait = (ms) => new Promise((r) => setTimeout(r, ms)), phone = { dpr: 2, clock: false, touch: true };
 const c = createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_KEY, { auth: { persistSession: false } }), tag = 'Alhamdulillah for warm bread, a test ' + randomBytes(3).toString('hex');
 export default async (p) => {
   const text = (s) => p.eval(`document.querySelector(${JSON.stringify(s)})?.textContent.trim()||''`), click = (id) => p.eval(`document.getElementById('${id}').click()`), keys = () => p.eval(`JSON.stringify({...localStorage})`); let kept = '{}';
