@@ -219,7 +219,7 @@ Lsel.onchange = () => { const bare = !T.value.trim() || LANGS.some((l) => l.open
 T.oninput = () => { T.value = T.value.replace(/\n+/g, ' '); $('w-err').textContent = ''; T.removeAttribute('aria-invalid'); dress(); };
 T.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $<HTMLFormElement>('w-form').requestSubmit(); } };
 const who = () => (document.querySelector('input[name=who]:checked') as HTMLInputElement).value;
-const whoNote = () => { $('w-note').textContent = who() === 'shared' ? 'In the real app, someone checks each shared line before it appears. For now, nothing leaves this device.' : 'It stays on this device, in your garden, where only you can read it.'; };
+const whoNote = () => { $('w-note').textContent = who() === 'shared' ? 'In the real app, someone checks each shared line before it appears. For now, nothing leaves this device.' : 'It stays on this device, where only you can read it.'; };
 document.querySelectorAll('input[name=who]').forEach((i) => ((i as HTMLInputElement).onchange = whoNote));
 function openWrite(edit: Entry | null = null) {
   if (busy) return; editing = edit; hush(); T.value = edit ? edit.text : langOf(writeLang).opening; Lsel.value = edit ? edit.lang : writeLang;

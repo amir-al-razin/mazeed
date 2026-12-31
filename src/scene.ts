@@ -174,7 +174,7 @@ export class Scene {
   /** On a phone that cannot keep up, trade a little sharpness for smoothness. */
   private pace(gap: number, active: boolean) {
     if (gap > 400 || this.maxDpr <= 1) return;
-    this.slow = Math.max(0, this.slow + (gap > (active ? 30 : 52) ? 1 : -1));
+    this.slow = Math.max(0, this.slow + (gap > 85 ? 5 : gap > (active ? 30 : 52) ? 1 : -1));
     if (this.slow > 45) { this.slow = 0; this.maxDpr = this.maxDpr > 1.5 ? 1.5 : 1; this.resize(); }
   }
   private drawGround(now: number, k: number, ox: number, oy: number) {
