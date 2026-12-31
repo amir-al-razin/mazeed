@@ -1,0 +1,7 @@
+const O='shots/final/', ENTER="document.querySelector('#enter').click();document.activeElement.blur()";
+export default async(p)=>{
+ await p.open('?light=day',1440,900,{dpr:1}); await p.adv(4500,50); await p.shot(O+'06-opening-desktop.png'); await p.eval(ENTER); await p.adv(14500,50); await p.sleep(1300); await p.shot(O+'07-garden-desktop.png');
+ await p.eval("mz.words.clear();document.querySelector('#write').click();document.querySelector('#w-text').value='Alhamdulillah for soup when I was ill';document.querySelector('#w-text').dispatchEvent(new Event('input'));document.querySelector('input[value=shared]').click()"); await p.sleep(500); await p.shot(O+'08-write-desktop.png'); await p.eval("document.querySelector('#w-go').click();document.activeElement.blur()"); await p.adv(1500); await p.shot(O+'08a-planting-desktop.png'); await p.adv(8000,50); await p.eval("document.activeElement.blur()"); await p.sleep(1300); await p.shot(O+'08b-planted-desktop.png');
+ await p.open('?light=night',1440,900,{dpr:1}); await p.adv(4000,60); await p.eval(ENTER); await p.adv(14500,50); await p.sleep(1300); await p.shot(O+'04-night-desktop.png');
+ await p.open('?light=dusk&garden=120',390,844,{dpr:2}); await p.sleep(500); await p.adv(4000,60); await p.sleep(400); await p.eval("document.querySelector('#walk').click()"); await p.adv(2600); await p.sleep(1300); await p.shot(O+'09-my-garden-120-dusk-phone.png');
+};

@@ -1,0 +1,24 @@
+{
+  "name": "mazeed",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "@fontsource/alegreya": "^6.0.2",
+    "@fontsource/alegreya-sans": "^6.0.2",
+    "@fontsource/amiri": "^6.0.1",
+    "@fontsource/amiri-quran": "^6.0.1",
+    "@fontsource/gulzar": "^6.0.1",
+    "@fontsource/noto-nastaliq-urdu": "^6.0.1",
+    "@fontsource/tiro-bangla": "^6.0.2"
+  }
+}

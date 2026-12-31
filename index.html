@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en" data-light="day">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mazeed, a shared garden of gratitude</title>
+  <meta name="description" content="Write what you are grateful to Allah for, and it grows in a garden others can walk through.">
+  <meta name="theme-color" content="#eab99c">
+  <link rel="icon" href="/seed.svg" type="image/svg+xml">
+</head>
+<body>
+  <header class="top">
+    <h1 class="mark"><span>Mazeed</span> <span lang="ar" dir="rtl" class="mark-ar">مزيد</span></h1>
+    <nav aria-label="Gardens">
+      <button type="button" id="tab-shared" aria-current="page">Our garden</button>
+      <button type="button" id="tab-mine">My garden</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="painting" id="painting" tabindex="0" aria-label="The garden. Arrow keys move around it, Enter opens a line.">
+      <canvas id="ground" aria-hidden="true"></canvas>
+      <div class="inset" id="inset">
+        <div class="page" id="opening" hidden>
+          <blockquote>
+            <p class="ayah" lang="ar" dir="rtl">لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ</p>
+            <p class="meaning">If you are grateful, <br>I will surely increase you</p>
+          </blockquote>
+          <p class="cite">From Qur’an 14:7, Ibrahim</p>
+          <p class="lede">Write one thing you are grateful to Allah for. It grows here, beside what others have written.</p>
+          <button type="button" class="solid" id="enter">Walk in</button>
+        </div>
+        <div class="page empty" id="empty" hidden>
+          <h2>Nothing planted yet</h2>
+          <p>Start with something small from today. It will be here on a day you need it.</p>
+        </div>
+      </div>
+      <canvas id="plants" aria-hidden="true"></canvas>
+      <div class="words" id="words"></div>
+    </section>
+  </main>
+
+  <footer class="bottom">
+    <p class="caption" id="caption"></p>
+    <button type="button" class="line" id="write"><span class="sr">Write what you are grateful for:</span><span class="line-open" id="write-open"></span><span class="line-do">Write</span></button>
+    <div class="tools" role="group" aria-label="Garden controls">
+      <button type="button" id="walk">Walk on</button>
+      <button type="button" id="pause">Pause</button>
+      <button type="button" id="list">Read as a list</button>
+      <button type="button" id="light">Light</button>
+      <button type="button" id="about">About</button>
+    </div>
+  </footer>
+
+  <div class="notice" id="notice" role="status"></div>
+  <p class="sr" id="said" role="status"></p>
+  <canvas id="fx" aria-hidden="true" hidden></canvas>
+
+  <dialog class="sheet" id="d-write" aria-labelledby="w-title">
+    <form method="dialog" id="w-form" novalidate>
+      <div class="sheet-top">
+        <h2 id="w-title">What are you grateful to Allah for?</h2>
+        <button type="button" class="x" data-close aria-label="Close">Close</button>
+      </div>
+      <div class="field">
+        <textarea id="w-text" rows="2" maxlength="280" aria-labelledby="w-title" aria-describedby="w-err w-count" enterkeyhint="done" autocomplete="off"></textarea>
+      </div>
+      <div class="under">
+        <label class="langs">Writing in <select id="w-lang"></select></label>
+        <span id="w-count" class="count"></span>
+      </div>
+      <p class="err" id="w-err" role="alert"></p>
+      <fieldset>
+        <legend class="sr">Who can see it</legend>
+        <label><input type="radio" name="who" value="private" checked><span>Keep it private</span></label>
+        <label><input type="radio" name="who" value="shared"><span>Share without my name</span></label>
+      </fieldset>
+      <p class="fine" id="w-note"></p>
+      <button class="solid wide" type="submit" id="w-go">Plant it</button>
+    </form>
+  </dialog>
+
+  <dialog class="leaf" id="d-list" aria-labelledby="l-title">
+    <div class="sheet-top"><h2 id="l-title"></h2><button type="button" class="x" data-close>Close</button></div>
+    <p class="fine" id="l-note"></p>
+    <ul id="l-items" role="list"></ul>
+  </dialog>
+
+  <dialog class="leaf small" id="d-light" aria-labelledby="li-title">
+    <div class="sheet-top"><h2 id="li-title">Light</h2><button type="button" class="x" data-close>Close</button></div>
+    <fieldset id="lights"><legend class="sr">Time of day in the garden</legend></fieldset>
+  </dialog>
+
+  <dialog class="leaf" id="d-about" aria-labelledby="a-title">
+    <div class="sheet-top"><h2 id="a-title">About this garden</h2><button type="button" class="x" data-close>Close</button></div>
+    <div class="prose">
+      <p>Mazeed means increase in Arabic. The name comes from the same root as the last word of this line, from <span class="nowrap">Qur’an 14:7</span>.</p>
+      <blockquote><p class="ayah" lang="ar" dir="rtl">لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ</p><p>If you are grateful, I will surely increase you</p></blockquote>
+      <h3>How it grows</h3>
+      <p>Every line is a plant. When one reminds somebody of a blessing of their own, a vine runs from the first plant to the new one, and the first gains another bloom. Plants with the same flower grew from the same line.</p>
+      <p>People write in their own language and their words stay as they wrote them. Tap a line to read a translation underneath.</p>
+      <h3>What is real in this prototype</h3>
+      <p>Other people’s lines are samples written for the prototype, and so are their translations. New arrivals are simulated.</p>
+      <p>What you write is kept in this browser and is not sent anywhere. In the real app, shared lines are checked before anyone sees them. There is no translation service here, so your own lines are not translated.</p>
+      <h3>For reviewing</h3>
+      <p>These open a temporary garden and leave yours untouched: <a href="?garden=empty">an empty garden</a>, <a href="?garden=120">a garden with 120 plants</a>, <a href="./">back to yours</a>.</p>
+    </div>
+  </dialog>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+const O='shots/wip/';
+export default async (p)=>{
+ const key=async(k,code,vk,text)=>{await p.cdp('Input.dispatchKeyEvent',{type:'keyDown',key:k,code:code||k,windowsVirtualKeyCode:vk,text});await p.cdp('Input.dispatchKeyEvent',{type:'keyUp',key:k,code:code||k,windowsVirtualKeyCode:vk});await p.sleep(60)};
+ const at=()=>p.eval("(e=>e.id||e.className||e.tagName)(document.activeElement)+' '+(document.activeElement.textContent||'').trim().slice(0,30).replace(/\\s+/g,' ')");
+ await p.open('?light=day',390,844,{reduced:true,clock:false}); await p.sleep(900);
+ const seq=[]; for(let i=0;i<11;i++){await key('Tab','Tab',9);seq.push(await at());} console.log('TAB',seq.join(' > '));
+ await p.eval("document.querySelector('#enter').focus()"); await key('Enter','Enter',13,'\r'); await p.sleep(700); console.log('after enter:',(await at()).slice(0,20));
+ const c0=await p.eval("JSON.stringify(mz.scene.world.cam)"); await key('ArrowRight','ArrowRight',39); console.log('arrow pans', c0, await p.eval("JSON.stringify(mz.scene.world.cam)"));
+ await key('Enter','Enter',13,'\r'); await p.sleep(300); console.log('enter opens:', await at(), await p.eval("document.querySelector('.word:last-child .said')?.textContent"));
+ const n0=await p.eval("document.querySelectorAll('.word').length"); await key('Enter','Enter',13,'\r'); await p.sleep(300); console.log('me too stored', await p.eval("JSON.parse(localStorage['mazeed.garden.v1']).length"), await p.eval("document.querySelector('#said').textContent+' / '+document.activeElement.textContent"));
+ await p.eval("document.querySelector('#write').focus()"); await key('Enter','Enter',13,'\r'); await p.sleep(200); await p.cdp('Input.insertText',{text:'warm hands'}); await key('Enter','Enter',13,'\r'); await p.sleep(1500); await p.shot(O+'k-reduced.png'); console.log('reduced planting', await p.eval("[document.querySelector('.word:last-child .said')?.textContent, document.querySelector('#notice').textContent, mz.mine.plants.length, document.activeElement.id].join(' | ')"));
+ await p.eval("document.querySelector('#write').click()"); await key('Enter','Enter',13,'\r'); console.log('empty guard:', await p.eval("document.querySelector('#w-err').textContent")); await key('Escape','Escape',27); console.log('esc closes', await p.eval("!document.querySelector('dialog[open]')"));
+ await p.eval("document.querySelector('#list').click()"); await p.eval("[...document.querySelectorAll('#l-items .quiet')].find(b=>b.textContent==='Remove').click()"); await p.eval("[...document.querySelectorAll('#l-items .quiet')].find(b=>b.textContent.startsWith('Remove for')).click()"); console.log('after remove', await p.eval("JSON.parse(localStorage['mazeed.garden.v1']).length")); 
+ // sizes
+ for (const [w,h] of [[320,568],[360,740],[768,1024],[844,390],[1024,768]]) { await p.open('?light=dawn',w,h,{reduced:true,clock:false}); await p.sleep(700); await p.shot(O+`z-${w}-open.png`); console.log(w, await p.eval("[document.documentElement.scrollWidth>innerWidth, (r=>r.bottom<=innerHeight)(document.querySelector('#about').getBoundingClientRect()), (r=>r.bottom<=document.querySelector('#painting').getBoundingClientRect().bottom)(document.querySelector('#enter').getBoundingClientRect())].join()")); }
+};

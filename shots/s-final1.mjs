@@ -1,0 +1,8 @@
+const O='shots/final/', ENTER="document.querySelector('#enter').click();document.activeElement.blur()";
+export default async(p)=>{
+ await p.open('?light=day',390,844,{dpr:2}); await p.adv(4500,50); await p.shot(O+'01-opening-phone.png'); await p.eval(ENTER); await p.adv(3200,50);
+ await p.eval("(()=>{mz.words.clear();const x=mz.shared.plants.filter(q=>q.en&&mz.scene.inView(q,50)&&mz.scene.head(q).y>200).sort((a,b)=>a.y-b.y)[0];mz.words.open(x,{pinned:true});window.__x=x})()"); await p.adv(400); await p.sleep(1300);
+ await p.eval("document.querySelector('.word:last-child .said').click()"); await p.adv(60); await p.eval("document.querySelector('.word:last-child .metoo').click()"); await p.adv(620); await p.shot(O+'05a-metoo-seed-phone.png'); await p.adv(2500); await p.shot(O+'05-metoo-vine-phone.png'); await p.adv(3500);await p.shot(O+'05b-metoo-grown-phone.png');
+ await p.eval("mz.words.clear();document.querySelector('#write').click();document.querySelector('#w-text').value='Alhamdulillah for my daughter reading to me for a change';document.querySelector('#w-text').dispatchEvent(new Event('input'))"); await p.sleep(500); await p.shot(O+'02a-write-phone.png');
+ await p.eval("document.querySelector('#w-go').click();document.activeElement.blur()"); await p.sleep(600); await p.adv(60); await p.sleep(500); await p.adv(1250); await p.shot(O+'02-planting-words-phone.png'); await p.adv(1300); await p.shot(O+'02b-planting-seed-phone.png'); await p.adv(4300); await p.shot(O+'03-planting-bloom-phone.png'); await p.adv(2300); await p.eval("document.activeElement.blur()"); await p.sleep(1300); await p.shot(O+'03b-planted-phone.png');
+};

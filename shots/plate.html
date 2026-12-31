@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf8><style>body{margin:0}canvas{display:block}</style><canvas id=c></canvas><script type=module>
+import {SPECIES,drawPlant} from '/src/plants.ts';import {LIGHTS} from '/src/light.ts';
+const c=document.getElementById('c'),q=new URLSearchParams(location.search),L=LIGHTS[q.get('l')||'day'],x=c.getContext('2d');
+c.width=1400;c.height=1000;x.fillStyle=L.ground;x.fillRect(0,0,1400,1000);
+if(q.has('g')){const s=q.get('g').split(',');s.forEach((sp,r)=>{for(let i=0;i<9;i++){x.setTransform(1.4,0,0,1.4,80+i*155,(r+1)*240);drawPlant(x,L,{species:sp,hue:0,seed:7,extra:0},(i+1)/9)}})}
+else SPECIES.forEach((s,i)=>{for(let k=0;k<2;k++){x.setTransform(1.5,0,0,1.5,100+(i%7)*200,(i<7?0:500)+k*235+230+(i>=10?20:0));drawPlant(x,L,{species:s,hue:k,seed:11+i*7+k*31,extra:k},1)}});
+</script>
