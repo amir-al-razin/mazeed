@@ -1,5 +1,3 @@
-import type { Plant, Scene } from './scene';
-import { accentOf } from './plants';
 import { clamp, easeInOut, easeOut, lerp } from './util';
 
 interface Glyph { s: string; x: number; y: number; font: string; col: string; dir: CanvasDirection }
@@ -16,62 +14,36 @@ export function lift(node: HTMLElement): Glyph[] {
   }
   return out;
 }
-/** A seed drawn as a boteh, the curled teardrop of woven borders. */
-export function drawSeed(c: CanvasRenderingContext2D, x: number, y: number, s: number, a: number, col: string, ink: string) {
-  c.save(); c.translate(x, y); c.rotate(a); c.scale(s, s); c.lineJoin = 'round';
-  const path = () => { c.beginPath(); c.moveTo(7, -20); c.bezierCurveTo(-1, -19, -11, -7, -11, 4); c.bezierCurveTo(-11, 12, -5, 16, 1, 16); c.bezierCurveTo(8, 16, 12, 10, 11, 4); c.bezierCurveTo(10, -4, 0, -6, 1, -13); c.bezierCurveTo(1.5, -17, 4, -19, 7, -20); c.closePath(); };
-  path(); c.lineWidth = 5; c.strokeStyle = ink; c.stroke(); c.lineWidth = 3; c.strokeStyle = '#d9a441'; c.stroke(); c.fillStyle = col; c.fill(); c.lineWidth = 0.9; c.strokeStyle = ink; c.stroke();
-  c.beginPath(); c.ellipse(0, 5, 5, 6.4, 0, 0, 7); c.fillStyle = '#f8efdd'; c.fill(); c.stroke();
-  for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(Math.cos(i * 1.047) * 2.9, 5 + Math.sin(i * 1.047) * 3.6, 1, 0, 7); c.fillStyle = col; c.fill(); }
-  c.beginPath(); c.arc(0, 5, 1.4, 0, 7); c.fillStyle = '#d9a441'; c.fill(); c.restore();
-}
 
+type Pt = { x: number; y: number };
+function light(c: CanvasRenderingContext2D, x: number, y: number, r: number, a: number) {
+  if (r <= 0.1 || a <= 0) return; const g = c.createRadialGradient(x, y, 0, x, y, r * 4); g.addColorStop(0, `rgba(255,232,190,${0.42 * a})`); g.addColorStop(0.4, `rgba(255,214,160,${0.1 * a})`); g.addColorStop(1, 'rgba(255,214,160,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, r * 4, 0, 6.3); c.fill(); c.fillStyle = `rgba(255,248,232,${a})`; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.fill();
+}
+/** Written words gather into one small light, and the light goes to its place: down into the ground, or up among the stars. */
 export class Ritual {
-  private c: CanvasRenderingContext2D; private skip = false;
-  running = false;
-  constructor(private scene: Scene, private cv: HTMLCanvasElement) {
-    this.c = cv.getContext('2d')!;
-    addEventListener('keydown', (e) => { if (this.running && (e.key === 'Escape' || e.key === 'Enter')) this.skip = true; });
-    addEventListener('pointerdown', () => { if (this.running) this.skip = true; });
+  running = false; private skip = false; private c: CanvasRenderingContext2D;
+  constructor(private cv: HTMLCanvasElement) {
+    this.c = cv.getContext('2d')!; addEventListener('keydown', (e) => { if (this.running && (e.key === 'Escape' || e.key === 'Enter')) this.skip = true; }); addEventListener('pointerdown', () => { if (this.running) this.skip = true; });
   }
-  private begin() { const d = Math.min(2, devicePixelRatio || 1); this.cv.width = innerWidth * d; this.cv.height = innerHeight * d; this.c.setTransform(d, 0, 0, d, 0, 0); this.cv.hidden = false; }
-  private play(dur: number, f: (t: number) => void) {
-    return new Promise<void>((done) => { const t0 = performance.now(); const step = (now: number) => { const t = this.skip ? 1 : clamp((now - t0) / dur); this.c.clearRect(0, 0, innerWidth, innerHeight); f(t); t < 1 ? requestAnimationFrame(step) : done(); }; requestAnimationFrame(step); });
+  private play(ms: number, f: (t: number) => void) {
+    return new Promise<void>((done) => { const t0 = performance.now(); const step = (now: number) => { const t = this.skip ? 1 : clamp((now - t0) / ms); this.c.clearRect(0, 0, innerWidth, innerHeight); f(t); t < 1 ? requestAnimationFrame(step) : done(); }; requestAnimationFrame(step); });
   }
-  /** Words gather into a seed, the seed hangs, falls, and touches the ground. */
-  async plant(glyphs: Glyph[], p: Plant) {
-    const S = this.scene; if (S.reduced) return;
-    this.skip = false; this.running = true; this.begin();
-    const host = () => S.host.getBoundingClientRect(), col = accentOf(p.look.species, p.look.hue), ink = '#2a1714', c = this.c;
-    const target = () => { const s = S.toScreen(p.x, p.y), r = host(); return { x: s.x + r.left, y: s.y + r.top }; };
-    const h0 = host(), G = { x: h0.left + h0.width / 2, y: h0.top + Math.min(h0.height * 0.27, 230) }, n = glyphs.length || 1;
-    await this.play(2300, (t) => {
+  async plant(glyphs: Glyph[], target: () => Pt, up: boolean) {
+    const d = Math.min(2, devicePixelRatio || 1), c = this.c; this.skip = false; this.running = true; this.cv.width = innerWidth * d; this.cv.height = innerHeight * d; c.setTransform(d, 0, 0, d, 0, 0); this.cv.hidden = false;
+    const G = { x: innerWidth / 2, y: innerHeight * (up ? 0.6 : 0.34) }, n = glyphs.length || 1, trail: Pt[] = [];
+    await this.play(2400, (t) => {
       glyphs.forEach((g, i) => {
-        const d = (i / n) * 0.42, q = clamp((t - d) / 0.56); if (q >= 1) return;
-        const e = easeInOut(q), dx = g.x - G.x, dy = g.y - G.y, r = Math.hypot(dx, dy) * (1 - e), a = Math.atan2(dy, dx) + e * e * 3.6;
-        const up = Math.sin(q * Math.PI) * -18, s = lerp(1, 0.22, Math.pow(e, 1.8));
-        c.save(); c.translate(G.x + Math.cos(a) * r, G.y + Math.sin(a) * r + up); c.rotate(e * e * 2.4); c.scale(s, s);
-        c.font = g.font; c.direction = g.dir; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = S.lightName === 'dusk' || S.lightName === 'night' ? '#fbf1dc' : ink;
-        c.globalAlpha = clamp((1 - q) * 6); c.fillText(g.s, 0, 0); c.restore();
+        const q = clamp((t - (i / n) * 0.42) / 0.56); if (q >= 1) return; const e = easeInOut(q), dx = g.x - G.x, dy = g.y - G.y, r = Math.hypot(dx, dy) * (1 - e), a = Math.atan2(dy, dx) + e * e * 2.8, s = lerp(1, 0.12, Math.pow(e, 1.6));
+        c.save(); c.translate(G.x + Math.cos(a) * r, G.y + Math.sin(a) * r - Math.sin(q * Math.PI) * 14); c.rotate(e * e * 1.6); c.scale(s, s); c.font = g.font; c.direction = g.dir; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fdf1da'; c.globalAlpha = clamp((1 - q) * 5); c.fillText(g.s, 0, 0); c.restore();
       });
-      const k = easeOut(clamp((t - 0.42) / 0.55)); if (k > 0) drawSeed(c, G.x, G.y, k * 2, lerp(-2.6, 0, k), col, ink);
+      light(c, G.x, G.y, 4.6 * easeOut(clamp((t - 0.3) / 0.65)), 1);
     });
-    await this.play(420, (t) => drawSeed(c, G.x, G.y - Math.sin(t * Math.PI * 0.5) * 12, 2, Math.sin(t * Math.PI) * -0.16, col, ink));
-    await this.play(780, (t) => {
-      const T = target(), e = t * t, x = lerp(G.x, T.x, lerp(t, e, 0.4)) + Math.sin(t * Math.PI * 2) * 10 * (1 - t), y = lerp(G.y - 12, T.y - 8, e);
-      drawSeed(c, x, y, lerp(2, 0.95, t), Math.sin(t * 7) * 0.22 * (1 - t), col, ink);
+    await this.play(360, (t) => light(c, G.x, G.y + (up ? 7 : -7) * Math.sin(t * Math.PI * 0.5), 4.6, 1));
+    await this.play(up ? 1500 : 1250, (t) => {
+      const T = target(), e = up ? easeInOut(t) : t * t, y0 = G.y + (up ? 7 : -7), x = lerp(G.x, T.x, lerp(t, e, 0.5)) + Math.sin(t * Math.PI * 2) * (up ? 16 : 9) * (1 - t), y = lerp(y0, T.y, e); trail.push({ x, y }); if (trail.length > 16) trail.shift();
+      trail.forEach((p, i) => { c.fillStyle = `rgba(255,226,176,${(i / trail.length) * 0.22})`; c.beginPath(); c.arc(p.x, p.y, (i / trail.length) * 2.6, 0, 6.3); c.fill(); }); light(c, x, y, lerp(4.6, 2.4, t), 1);
     });
-    c.clearRect(0, 0, innerWidth, innerHeight); this.cv.hidden = true;
-    S.ring(p.x, p.y); S.impulse(p.x, p.y, 1.1); this.running = false;
-  }
-  /** A small seed carried from someone's plant to your garden's name in the header. */
-  async carry(from: { x: number; y: number }, to: { x: number; y: number }, col: string) {
-    if (this.scene.reduced || this.running) return; this.skip = false; this.begin();
-    await this.play(1250, (t) => {
-      const e = easeInOut(t), mx = (from.x + to.x) / 2 - 60, my = Math.min(from.y, to.y) - 40, u = 1 - e;
-      const pos = (v: number) => ({ x: (1 - v) ** 2 * from.x + 2 * (1 - v) * v * mx + v * v * to.x, y: (1 - v) ** 2 * from.y + 2 * (1 - v) * v * my + v * v * to.y }), q = pos(e);
-      drawSeed(this.c, q.x, q.y, lerp(0.35, 0.72, Math.sin(Math.PI * clamp(e, 0, 0.85))) * (u < 0.08 ? u / 0.08 : 1), e * 6.28, col, '#2a1714');
-    });
-    this.c.clearRect(0, 0, innerWidth, innerHeight); this.cv.hidden = true;
+    c.clearRect(0, 0, innerWidth, innerHeight); this.cv.hidden = true; this.running = false;
   }
 }

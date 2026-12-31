@@ -1,0 +1,4 @@
+export default async(p)=>{ const S=n=>p.shot(`shots/wip/r-x-${n}.png`), A=ms=>p.adv(ms,50);
+ await p.open('?quality=0&look=sky',390,844,{dpr:2,clock:true,touch:true}); await A(300); await p.eval("void document.getElementById('enter').click()"); await A(3200); await p.sleep(900);
+ await A(6500); await p.sleep(400); await S(1); await p.eval("void document.getElementById('write').click()"); await p.sleep(500); await p.eval("(()=>{const t=document.getElementById('w-text');t.value='الحمد لله على سماء صافية بعد أسبوع من الغبار';t.dispatchEvent(new Event('input'));document.querySelector('input[value=shared]').click()})()"); await p.sleep(200); await S(2);
+ await p.eval("void document.getElementById('w-form').requestSubmit()"); await A(1500); await p.sleep(400); await S(3); await A(2300); await S(4); await A(4500); await p.sleep(500); await S(5); await p.eval("void document.getElementById('turn').click()"); await A(3000); await p.sleep(400); await S(6); };

@@ -1,9 +1,7 @@
-import type { Species } from './plants';
-
 export interface Entry {
   id: string; text: string; lang: string; en?: string; date: number;
   shared: boolean; fromOther: boolean;
-  species: Species; hue: number; seed: number;
+  species: string; hue: number; seed: number;
 }
 const KEY = 'mazeed.garden.v1';
 const demo = new URLSearchParams(location.search).get('garden');

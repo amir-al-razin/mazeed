@@ -1,71 +1,68 @@
 <!doctype html>
-<html lang="en" data-light="day">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Mazeed, a shared garden of gratitude</title>
-  <meta name="description" content="Write one thing you are grateful to Allah for and watch it grow. A prototype: the other lines are samples, and what you write stays on your device.">
+  <meta name="description" content="Write one thing you are grateful to Allah for and watch it take its place in a garden and a sky. A prototype: the other lines are samples, and what you write stays on your device.">
   <link rel="canonical" href="https://amir-al-razin.github.io/mazeed/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Mazeed">
   <meta property="og:title" content="Mazeed, a shared garden of gratitude">
-  <meta property="og:description" content="Write one thing you are grateful to Allah for and watch it grow.">
+  <meta property="og:description" content="Write one thing you are grateful to Allah for, and watch it take its place in a garden and a sky.">
   <meta property="og:url" content="https://amir-al-razin.github.io/mazeed/">
-  <meta property="og:image" content="https://amir-al-razin.github.io/mazeed/share.jpg">
+  <meta property="og:image" content="https://amir-al-razin.github.io/mazeed/share-garden.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="A painted garden with water channels and flowers, titled Mazeed, a shared garden of gratitude">
+  <meta property="og:image:alt" content="A meadow of flowers beside a stream just after sunset, joined by thin threads of light, titled Mazeed">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#eab99c">
+  <meta name="theme-color" content="#0a1a26">
   <link rel="icon" href="/seed.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon-180.png">
 </head>
 <body>
-  <header class="top">
-    <h1 class="mark"><span>Mazeed</span> <span lang="ar" dir="rtl" class="mark-ar">مزيد</span></h1>
-    <nav aria-label="Gardens">
-      <button type="button" id="tab-shared" aria-current="page">Our garden</button>
-      <button type="button" id="tab-mine">My garden</button>
-    </nav>
-  </header>
+  <main class="world" id="world" tabindex="-1">
+    <canvas id="gl" tabindex="-1" role="application" aria-label="The garden and the sky. Arrow keys move, plus and minus come closer or go further, Enter opens the nearest line, 0 shows everything. The menu has all lines as a list."></canvas>
+    <div class="frags" id="frags" aria-hidden="true"></div>
+    <div class="foot" id="foot" aria-hidden="true"></div>
 
-  <main>
-    <section class="painting" id="painting" tabindex="0" aria-label="The garden. Arrow keys move around it, Enter opens a line.">
-      <canvas id="ground" aria-hidden="true"></canvas>
-      <div class="inset" id="inset">
-        <div class="page" id="opening" hidden>
-          <blockquote>
-            <p class="ayah" lang="ar" dir="rtl">لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ</p>
-            <p class="meaning">If you are grateful, <br>I will surely increase you</p>
-          </blockquote>
-          <p class="cite">From Qur’an 14:7, Ibrahim</p>
-          <p class="lede">Write one thing you are grateful to Allah for. It grows here, beside what others have written.</p>
-          <button type="button" class="solid" id="enter">Walk in</button>
-        </div>
-        <div class="page empty" id="empty" hidden>
-          <h2>Nothing planted yet</h2>
-          <p>Start with something small from today. It will be here on a day you need it.</p>
-        </div>
+    <header class="top" id="top">
+      <h1 class="mark">Mazeed <span lang="ar" dir="rtl" class="mark-ar">مزيد</span></h1>
+      <button type="button" class="t" id="menu" aria-expanded="false" aria-controls="menu-items">Menu</button>
+      <div class="menu" id="menu-items" hidden>
+        <button type="button" id="list">Read as a list</button>
+        <button type="button" id="about">About Mazeed</button>
       </div>
-      <canvas id="plants" aria-hidden="true"></canvas>
-      <div class="words" id="words"></div>
+    </header>
+
+    <section class="opening" id="opening">
+      <blockquote>
+        <p class="ayah" lang="ar" dir="rtl">لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ</p>
+        <p class="meaning">If you are grateful, <br>I will surely increase you</p>
+      </blockquote>
+      <p class="cite">From Qur’an 14:7, Ibrahim</p>
+      <p class="lede">Write one thing you are grateful to Allah for. It takes its place here, beside what others have written.</p>
+      <button type="button" class="solid" id="enter">Come in</button>
+      <p class="proto">A prototype. Other people’s lines are samples, and nothing you write leaves this device.</p>
     </section>
+
+    <section class="empty" id="empty" hidden>
+      <h2>Nothing here yet</h2>
+      <p>Start with something small from today. It will be here on a day you need it.</p>
+    </section>
+
+    <article class="cap" id="cap" aria-label="The open line"></article>
+
+    <button type="button" class="round" id="pause" aria-label="Pause the movement"></button>
+    <button type="button" class="round" id="whole"><span class="sr">See everything</span></button>
+
+    <nav class="bar" id="bar" aria-label="Controls">
+      <button type="button" class="t" id="turn"></button>
+      <button type="button" class="solid" id="write">Write</button>
+      <button type="button" class="t" id="own"></button>
+    </nav>
   </main>
-
-  <footer class="bottom">
-    <p class="caption" id="caption"></p>
-    <button type="button" class="line" id="write"><span class="sr">Write what you are grateful for:</span><span class="line-open" id="write-open"></span><span class="line-do">Write</span></button>
-    <div class="tools" role="group" aria-label="Garden controls">
-      <button type="button" id="walk">Walk on</button>
-      <button type="button" id="pause">Pause</button>
-      <button type="button" id="list">Read as a list</button>
-      <button type="button" id="light">Light</button>
-      <button type="button" id="about">About</button>
-    </div>
-  </footer>
-
-  <div class="notice" id="notice" role="status"></div>
-  <p class="sr" id="said" role="status"></p>
+  <p class="sr" id="say" role="status"></p>
   <canvas id="fx" aria-hidden="true" hidden></canvas>
 
   <dialog class="sheet" id="d-write" aria-labelledby="w-title">
@@ -98,24 +95,21 @@
     <ul id="l-items" role="list"></ul>
   </dialog>
 
-  <dialog class="leaf small" id="d-light" aria-labelledby="li-title">
-    <div class="sheet-top"><h2 id="li-title">Light</h2><button type="button" class="x" data-close>Close</button></div>
-    <fieldset id="lights"><legend class="sr">Time of day in the garden</legend></fieldset>
-  </dialog>
-
   <dialog class="leaf" id="d-about" aria-labelledby="a-title">
-    <div class="sheet-top"><h2 id="a-title">About this garden</h2><button type="button" class="x" data-close>Close</button></div>
+    <div class="sheet-top"><h2 id="a-title">About Mazeed</h2><button type="button" class="x" data-close>Close</button></div>
     <div class="prose">
       <p>Mazeed means increase in Arabic. The name comes from the same root as the last word of this line, from <span class="nowrap">Qur’an 14:7</span>.</p>
       <blockquote><p class="ayah" lang="ar" dir="rtl">لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ</p><p>If you are grateful, I will surely increase you</p></blockquote>
-      <h3>How it grows</h3>
-      <p>Every line is a plant. When one reminds somebody of a blessing of their own, a vine runs from the first plant to the new one, and the first gains another bloom. Plants with the same flower grew from the same line.</p>
-      <p>People write in their own language and their words stay as they wrote them. Tap a line to read a translation underneath.</p>
+      <h3>How it works</h3>
+      <p>Every line is a flower in the garden and a star in the sky. They are the same lines in the same places, so you can look up or down whenever you like.</p>
+      <p>When a line reminds somebody of a blessing of their own, a thread of light runs from it to a new one, and the first gains another bloom. In the sky, those threads become constellations.</p>
+      <p>People write in their own language and their words stay as they wrote them. Open a line and tap its words to read a translation.</p>
+      <p>Drag to move, pinch to come closer, tap a flower or star to read it. If you leave it alone, it moves gently from one to the next.</p>
       <h3>What is real in this prototype</h3>
       <p>Other people’s lines are samples written for the prototype, and so are their translations. New arrivals are simulated.</p>
       <p>What you write is kept in this browser and is not sent anywhere. In the real app, shared lines are checked before anyone sees them. There is no translation service here, so your own lines are not translated.</p>
       <h3>For reviewing</h3>
-      <p>These open a temporary garden and leave yours untouched: <a href="?garden=empty">an empty garden</a>, <a href="?garden=120">a garden with 120 plants</a>, <a href="./">back to yours</a>.</p>
+      <p>These open a temporary place and leave yours untouched: <a href="?garden=empty">an empty one</a>, <a href="?garden=120">one with 120 lines</a>, <a href="./">back to yours</a>.</p>
     </div>
   </dialog>
   <script type="module" src="/src/main.ts"></script>

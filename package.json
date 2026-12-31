@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "devDependencies": {
+    "@types/three": "^0.188.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },
@@ -17,8 +18,8 @@
     "@fontsource/alegreya-sans": "^6.0.2",
     "@fontsource/amiri": "^6.0.1",
     "@fontsource/amiri-quran": "^6.0.1",
-    "@fontsource/gulzar": "^6.0.1",
     "@fontsource/noto-nastaliq-urdu": "^6.0.1",
-    "@fontsource/tiro-bangla": "^6.0.2"
+    "@fontsource/tiro-bangla": "^6.0.2",
+    "three": "^0.188.0"
   }
 }

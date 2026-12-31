@@ -1,0 +1,1 @@
+const O='shots/wip/st-'; export default async(p)=>{ for(const a of (process.env.S||'').split(' ')){ const [n,u,w,h]=a.split('|'); await p.open(u,+(w||390),+(h||844),{dpr:2,clock:false}); await p.sleep(900); await p.shot(O+n+'.png'); } };

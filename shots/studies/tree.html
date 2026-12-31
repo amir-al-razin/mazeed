@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf8><meta name=viewport content="width=device-width"><body><script type=module>
+import {THREE,stage,rnd} from './common.js'; import {ground,grass} from '/src/world/meadow.ts'; import {dome,dust,backdropStars} from '/src/world/heavens.ts'; import {flowerGeometry,flowerMaterial} from '/src/world/flowers.ts';
+const {r,u,scene,cam}=stage(), q=new URLSearchParams(location.search); u.uDust={value:dust()}; scene.add(dome(u),backdropStars(u,1500),ground(u),grass(u,12000,34,{h:.5,w:.03}));
+const R=rnd(21), tips=[], bark=new THREE.ShaderMaterial({uniforms:u,vertexShader:'varying vec3 n;void main(){n=normal;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 n;void main(){gl_FragColor=vec4(mix(vec3(.05,.055,.055),vec3(.32,.22,.14),max(0.,-n.z*.6+n.x*-.3)),1.);}'});
+const grow=(p,d,l,w,k)=>{const e=p.clone().addScaledVector(d,l),m=p.clone().add(e).multiplyScalar(.5).add(new THREE.Vector3((R()-.5)*l*.3,l*.05,(R()-.5)*l*.3));const g=new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(p,m,e),8,w*.8,6);scene.add(new THREE.Mesh(g,bark));if(k>=3)tips.push(e,m);if(k>4)return;const n=k===0?4:3;for(let i=0;i<n;i++){const a=i/n*6.28+R()*1.5,s=.62+R()*.3;grow(e,d.clone().add(new THREE.Vector3(Math.cos(a)*s,.05,Math.sin(a)*s)).normalize(),l*(.66+R()*.12),w*.56,k+1)}};
+grow(new THREE.Vector3(0,.2,0),new THREE.Vector3(.05,1,0),3.1,.42,0);
+const g=flowerGeometry('anemone'),n=Math.min(tips.length,420),P=[],A=[],B=[],D=[],E=[];for(let i=0;i<n;i++){const t=tips[i*tips.length/n|0];P.push(t.x,t.y-.05,t.z);A.push(R(),.06,.55+R()*.25,1);B.push(0,0,R()*2,0);const c=i%4;D.push(...[[.97,.90,.82],[.95,.72,.68],[.98,.93,.88],[.93,.60,.55]][c]);E.push(.75,.35,.35)}
+for(const [k,a,z] of [['iPos',P,3],['iA',A,4],['iB',B,4],['iCol',D,3],['iDeep',E,3]])g.setAttribute(k,new THREE.InstancedBufferAttribute(new Float32Array(a),z));g.instanceCount=n;const m=new THREE.Mesh(g,flowerMaterial(u));m.frustumCulled=false;scene.add(m);
+const d=+(q.get('d')||26);cam.position.set(0,d*.28+1,d);cam.lookAt(0,6.4,0);if(d<15){cam.position.set(3,8,d);cam.lookAt(1.5,8.6,0)}u.uEye.value.copy(cam.position);
+(function f(t){u.uTime.value=t/1000;r.render(scene,cam);requestAnimationFrame(f)})(0);window.mz=1;
+</script>
