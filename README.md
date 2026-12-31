@@ -1,6 +1,6 @@
 # Mazeed
 
-A clickable prototype of a shared gratitude garden. People write one thing they are grateful to Allah for; the words gather into a small light that becomes a flower in a meadow and a star in the sky above it. Others wander through, are reminded of a blessing of their own, and a thread of light carries it on.
+A shared gratitude garden. People write one thing they are grateful to Allah for; the words gather into a small light that becomes a flower in a meadow and a star in the sky above it. They can keep it to themselves or share it without a name. A person reads every shared line before others can.
 
 Live: https://amir-al-razin.github.io/mazeed/
 
@@ -12,7 +12,9 @@ npm run dev        # http://localhost:5173
 npm run build && npm run preview   # production build, http://localhost:4173/mazeed/
 ```
 
-Needs Node 20.19 or newer. Vite, TypeScript and three.js, no UI framework, no runtime services. Fonts are bundled.
+Needs Node 20.19 or newer. Vite, TypeScript and three.js, no UI framework. Supabase holds the shared lines. Fonts are bundled.
+
+Running it day to day is described in [OWNER.md](OWNER.md).
 
 Every push to `main` is built and published to GitHub Pages by `.github/workflows/pages.yml`.
 
@@ -22,7 +24,7 @@ Add these to the live address or the local one. They can be combined with `&`.
 
 | Address | Shows |
 | --- | --- |
-| The plain address | The real flow, kept in this browser |
+| The plain address | The real garden |
 | `?look=sky` or `?look=garden` | Where to begin. Otherwise it remembers the last one |
 | `?garden=empty` | Mine, with nothing in it |
 | `?garden=5`, `50`, `500` | Mine, with that many lines |
@@ -41,12 +43,31 @@ The two `garden` addresses use temporary entries and never touch what you wrote.
 
 Three studies were compared on a 390px screen first (`shots/studies`): the meadow, the sky, and one great tree whose blossoms were the entries. The tree was dropped: its blossoms merge into a mass that cannot be tapped or told apart.
 
-## What is simulated
+## The server
 
-- Everybody else's lines are samples (`src/samples.ts`) with prewritten English translations. Arrivals are timed locally.
-- Sharing does not send anything. The app says so, and says shared lines would be checked first.
-- There is no translation service, so text you type is not translated, and the interface says that.
-- Your entries are in `localStorage` under `mazeed.garden.v1`.
+`supabase/` has all of it: one migration, one function, the settings.
+
+- `public` holds only what anyone may read: `lines` and `translations`, plus `garden`, where a signed-in person reaches their own rows alone. Everything else is in `private`, which the API does not expose: what is waiting, flags, reports, reviewers, limits.
+- Visitors act through a few functions: share, ask what became of a line, take it back, me too, report. Review functions check the reviewers' table every time.
+- Every shared line has its own random key, kept on the writer's device and hashed on the server. Nothing ties two lines to one person.
+- Links and contact details are refused. Distress, insults, spam and repeats are flagged for the reviewer. Limits count a hash of the address made with a salt that is thrown away within two days.
+- Changes arrive on a private Realtime channel that only the database can send to. The page also looks again every few minutes.
+- The garden loads about 44 lines and never holds more than 60. Starter lines, marked as written by us, fill an empty garden and leave as real ones come.
+- `functions/translate` is off until a provider and key are set. Google, Azure and Claude are in `providers.ts`; `terms.ts` keeps words of worship out of the machine's hands.
+- A private line never leaves the device unless the person signs in.
+
+`.env.production` has the server's address and its publishable key. Both are public by design. Without them the app runs alone and says so.
+
+## Tests
+
+```sh
+npx supabase start                                   # needs Docker; ports 553xx
+node --test --test-force-exit tests/access.test.mjs  # what a visitor, an author, another user and the reviewer can and cannot do
+node --test --test-force-exit tests/screen.test.mjs  # screening and limits
+npx deno test -A --config supabase/functions/translate/deno.json tests/translate.test.ts
+```
+
+`shots/s-real1.mjs` to `s-real4.mjs` walk through the app against the local server. `s-hosted.mjs` does it against the published one and takes back what it wrote. `MAZEED_HOSTED=<ref>` points the first two at a hosted project, and they refuse unless it is empty.
 
 ## The verse
 
@@ -68,6 +89,8 @@ Qur'an 14:7, quoted in part: لَئِن شَكَرْتُمْ لَأَزِيدَ�
 | `src/world/layout.ts` | The one plan that garden and sky share |
 | `src/world/meadow.ts`, `flowers.ts`, `heavens.ts`, `stars.ts` | What is drawn |
 | `src/main.ts` | Flow, the open line, being carried, arrivals, writing, list |
+| `src/server.ts`, `src/shares.ts`, `src/sync.ts` | The server, shared lines and their keys, the optional account |
+| `src/pages/review.ts` | The review page |
 | `src/ritual.ts` | Words becoming a light |
 | `src/said.ts`, `src/lang.ts` | A line with its translation; languages and script detection |
 

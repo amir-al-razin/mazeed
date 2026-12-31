@@ -10,6 +10,8 @@ import type { Spot } from './layout';
 export interface Node {
   id: string; text: string; lang: string; en?: string; at: Spot; kind: number; hue: number; seed: number;
   chain?: number; step?: number; parent?: string; mine?: boolean; shared?: boolean; date?: number; fromOther?: boolean;
+  /** line: a real one from the shared garden. tr: its translation, once asked for. */
+  line?: boolean; tr?: string;
   g: number; delay: number; rate: number; gone?: boolean;
   /** glow: being looked at now. gain: how many it has reminded, eased towards `gave`. */
   glow: number; gain: number; gave: number;
@@ -72,7 +74,7 @@ export class World {
   get(id?: string) { return id ? this.byId.get(id) : undefined; }
   // ---- contents ----
   add(n: Node, from?: Node, grown = true) { if (from) from.gave++; this.nodes.push(n); this.byId.set(n.id, n); if (from) this.threads.push({ from, to: n, g: grown ? 1 : 0, rate: 1 / 5 }); this.dirty = true; return n; }
-  remove(n: Node) { const par = this.get(n.parent); if (par) par.gave = Math.max(0, par.gave - 1); this.nodes = this.nodes.filter((o) => o !== n); this.threads = this.threads.filter((t) => t.from !== n && t.to !== n); this.byId.delete(n.id); this.dirty = true; }
+  remove(n: Node) { this.nodes = this.nodes.filter((o) => o !== n); this.threads = this.threads.filter((t) => t.from !== n && t.to !== n); this.byId.delete(n.id); this.dirty = true; }
   load(nodes: Node[], threads: Thread[]) { this.clear(); this.nodes = nodes; this.threads = threads; for (const n of nodes) this.byId.set(n.id, n); }
   clear() { this.nodes = []; this.threads = []; this.byId.clear(); this.dirty = true; }
   touch() { this.dirty = true; }

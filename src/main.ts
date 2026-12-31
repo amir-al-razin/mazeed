@@ -4,9 +4,13 @@ import { Plan, apart, spiral, type Spot } from './world/layout';
 import { el, said } from './said';
 import { Ritual, lift } from './ritual';
 import { SAMPLES } from './samples';
-import { LANGS, defaultLang, detect, isRtl, langOf } from './lang';
+import { LANGS, VIEWER, defaultLang, detect, isRtl, langOf } from './lang';
 import { flag, isDemo, load, save, type Entry } from './store';
 import { clamp, hash } from './util';
+import * as server from './server';
+import * as shares from './shares';
+import * as sync from './sync';
+import { connected, type Line } from './server';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const q = new URLSearchParams(location.search), root = document.documentElement, body = document.body;
@@ -19,16 +23,44 @@ const say = (t: string) => { $('say').textContent = ''; setTimeout(() => ($('say
 const KINDS = 6, HUES = 7;
 const node = (p: Pick<Node, 'id' | 'text' | 'lang' | 'at'> & Partial<Node>): Node => ({ kind: 0, hue: 0, seed: hash(p.id + p.text), g: 1, delay: 0, rate: 1 / 3.6, glow: 0, gain: 0, gave: 0, ...p });
 const plan = new Plan(), shared = { nodes: [] as Node[], threads: [] as Thread[] };
-const reserve = new Map<number, number>(); // chain -> next line still to arrive
+const FULL = 60, STARTERS = 24; // how many lines are near at once, and how many it takes before no starter lines are needed
 const sample = (c: number, i: number, at: Spot): Node => { const s = SAMPLES[c][i]; return node({ id: `s${c}-${i}`, text: s.text, lang: s.lang, en: s.en, chain: c, step: i, parent: i ? `s${c}-${i - 1}` : undefined, at, kind: (c * 5 + ((c / 6) | 0)) % KINDS, hue: (hash('hue' + c) >>> 3) % HUES }); };
 const ofEntry = (e: Entry, at: Spot, id = e.id): Node => node({ id, text: e.text, lang: e.lang, en: e.en, date: e.date, mine: true, shared: e.shared, fromOther: e.fromOther, at, kind: hash(e.species) % KINDS, hue: e.hue % HUES, seed: e.seed });
-function buildShared() {
-  SAMPLES.forEach((chain, c) => {
-    const keep = Math.max(1, chain.length - (chain.length > 2 && c % 2 ? 2 : 1)); let prev: Node | null = null;
-    for (let i = 0; i < keep; i++) { const n = sample(c, i, prev ? plan.beside(prev.at) : plan.open()); shared.nodes.push(n); if (prev) { shared.threads.push({ from: prev, to: n, g: 1, rate: 0.4 }); prev.gain = ++prev.gave; } prev = n; }
-    if (keep < chain.length) reserve.set(c, keep);
-  });
-  for (const e of load().filter((e) => e.shared)) shared.nodes.push(ofEntry(e, plan.open(7)));
+const ofLine = (l: Line, at: Spot): Node => { const h = hash(l.id); return node({ id: l.id, text: l.text, lang: l.lang, line: true, parent: l.parent ?? undefined, at, kind: h % KINDS, hue: (h >>> 7) % HUES, seed: h, gain: l.reminded ? 1 : 0, gave: l.reminded ? 1 : 0 }); };
+// The shared place lives in the world while it is shown, and is set aside while someone is among their own.
+const inWorld = () => !!W && view === 'shared', here = () => (inWorld() ? W!.nodes : shared.nodes);
+function put(n: Node, from?: Node, grown = true) { if (inWorld()) { if (!W!.get(n.id)) { W!.add(n); if (from) W!.threads.push({ from, to: n, g: grown ? 1 : 0, rate: 1 / 5 }); } } else if (!shared.nodes.some((o) => o.id === n.id)) { shared.nodes.push(n); if (from) shared.threads.push({ from, to: n, g: 1, rate: 0.4 }); } }
+function drop(n: Node, rate = 0.5) { plan.forget(n.at); if (inWorld()) { n.gone = true; n.delay = 0; n.rate = rate; } else { shared.nodes = shared.nodes.filter((o) => o !== n); shared.threads = shared.threads.filter((t) => t.from !== n && t.to !== n); } }
+/** Ours, clearly labelled, and only as many as an almost empty place needs. */
+const starterChains = SAMPLES.map((_, c) => c);
+function starters(room: number, soft: boolean) { for (const c of starterChains) { if (SAMPLES[c].length > room) break; room -= SAMPLES[c].length; let prev: Node | undefined; SAMPLES[c].forEach((_, i) => { const n = sample(c, i, prev ? plan.beside(prev.at) : plan.open()); if (soft) quietly(n); put(n, prev); prev = n; }); } }
+const quietly = (n: Node) => { n.g = 0; n.rate = 0.3; n.delay = Math.random() * 1.6; };
+function ownShared() { for (const e of load().filter((e) => e.shared && shares.standing(e.id))) if (!here().some((o) => o.id === e.id)) put(ofEntry(e, plan.open(7))); }
+const reported: string[] = (flag.get('reported') ?? '').split(',').filter(Boolean);
+/** Real lines take their places. Returns how many were new. */
+function settle(lines: Line[], soft = true): number {
+  let k = 0; const at = new Map(here().map((n) => [n.id, n]));
+  // A line comes after the one that reminded it, so the thread has both ends.
+  const left = lines.filter((l) => !at.has(l.id) && !reported.includes(l.id) && !shares.mineOnServer(l.id)); left.sort((a, b) => Number(!!a.parent && left.some((o) => o.id === a.parent)) - Number(!!b.parent && left.some((o) => o.id === b.parent)));
+  for (const l of left) { if (at.has(l.id)) continue; const from = l.parent ? at.get(l.parent) : undefined, n = ofLine(l, from ? plan.beside(from.at) : plan.open()); if (soft) quietly(n); put(n, from); at.set(l.id, n); k++; }
+  return k;
+}
+let reach: 'unknown' | 'yes' | 'no' = connected ? 'unknown' : 'no', small = false, rolling = false;
+const realCount = () => here().filter((n) => n.line && !n.gone).length;
+/** The first few: the newest, then whatever lies along the way. If nothing answers, starter lines keep the place from being bare, and we try again. */
+async function gather() {
+  if (!connected) { starters(99, false); ownShared(); return; } ownShared();
+  const [f, n] = await Promise.all([server.fresh(10), server.near(34)]);
+  if (!f || !n) { const first = reach === 'unknown'; reach = 'no'; if (first) starters(STARTERS, true); net(); setTimeout(gather, 20000); return; }
+  const was = reach; reach = 'yes'; net(); settle([...f, ...n]); small = n.length < 34; const real = realCount(); if (was === 'unknown') starters(STARTERS - real, true); else thin(); if (view === 'shared' && !W && dL.open) fillList();
+}
+/** Starter lines leave as real ones come. */
+function thin() { const st = here().filter((n) => n.chain !== undefined && !n.gone); if (!st.length) return; let over = realCount() + st.length - STARTERS; for (const c of [...new Set(st.map((n) => n.chain))].reverse()) { if (over <= 0) break; const g = st.filter((n) => n.chain === c); if (g.includes(open!)) continue; g.forEach((n) => drop(n)); over -= g.length; } }
+/** As lines are read, a few new ones come into view and the ones read longest ago let go, so any number can live here. */
+async function roll() {
+  if (rolling || small || reach !== 'yes') return; rolling = true; const l = await server.near(10); rolling = false; if (!l) return; if (l.length < 10) small = true; settle(l);
+  let over = here().filter((n) => n.line && !n.gone).length - FULL; if (over <= 0) return; const old = here().filter((n) => n.line && !n.gone && n !== open && n.id !== W?.lit && !l.some((x) => x.id === n.id)).sort((a, b) => (been.includes(b.id) ? 1 : 0) - (been.includes(a.id) ? 1 : 0) || been.indexOf(a.id) - been.indexOf(b.id));
+  for (const n of old) { if (over-- <= 0) break; drop(n, 0.25); }
 }
 const mineNodes = () => { const es = load(); return es.map((e, i) => ofEntry(e, spiral(i, es.length))); };
 const scopeOf = () => (view === 'mine' ? clamp(Math.sqrt((load().length + 3) / 90), 0.5, 1) : 1);
@@ -47,12 +79,13 @@ function hideCap() { if (!cap.classList.contains('on')) return; const had = cap.
 const hasMine = (p: { text: string }) => load().some((e) => e.text === p.text);
 const day = (d: number) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
 /** The words, and the two things a reader may want: Me too, and a translation. held: someone chose this line, so stay with it. */
-let held = false;
+let held = false, reads = 0, canTr = false;
+const tell = (n: Node, f: () => void) => said(n, f, n.line && canTr ? () => server.translate(n.id, VIEWER) : undefined);
 function read(n: Node, o: { note?: string; stay?: boolean; focus?: boolean; drift?: boolean } = {}) {
-  if (!o.drift) { halt(); wake(); } held = !o.drift; const s = said(n, measure), b = el('div', 'body'), acts = el('div', 'acts'); b.append(s.orig); if (s.tr) b.append(s.tr);
-  const note = o.note ?? (n.chain !== undefined ? 'A sample line' : n.mine && n.date ? day(n.date) : ''); if (note) b.append(el('p', 'note', note));
+  if (!o.drift) { halt(); wake(); } held = !o.drift; if (++reads % 5 === 0) roll(); const s = tell(n, measure), b = el('div', 'body'), acts = el('div', 'acts'); b.append(s.orig); if (s.tr) b.append(s.tr);
+  const note = o.note ?? (n.chain !== undefined ? 'A starter line, written by us' : n.mine && n.date ? [day(n.date), shares.fate({ id: n.id, shared: n.shared })].filter(Boolean).join('. ') : ''); if (note) b.append(el('p', 'note', note));
   if (!n.mine) { const m = el('button', 'metoo', hasMine(n) ? 'In yours too' : 'Me too'); m.type = 'button'; m.disabled = hasMine(n); m.onclick = () => meToo(n, m); acts.append(m); } if (s.toggle) acts.append(s.toggle);
-  open = n; seen(n); cap.className = 'cap on' + (o.drift ? '' : ' now'); cap.inert = false; cap.replaceChildren(b, acts); measure(); document.fonts.ready.then(() => open === n && measure());
+  open = n; seen(n); $('report').hidden = !n.line; cap.className = 'cap on' + (o.drift ? '' : ' now'); cap.inert = false; cap.replaceChildren(b, acts); measure(); document.fonts.ready.then(() => open === n && measure());
   if (W) { W.lit = n.id; if (!o.stay && !o.drift) W.go(W.to(n, 0.8), 3000); }
   if (o.focus) setTimeout(() => (acts.querySelector('button:not(:disabled)') as HTMLElement | null)?.focus({ preventScroll: true }), 80); if (!o.drift) say(n.text);
 }
@@ -83,33 +116,47 @@ const nearest = () => W && [...W.nodes].filter((n) => !n.gone && !been.includes(
 const off = (n: Node) => { const s = W!.screen(n); return s.front ? Math.hypot(s.x - W!.w / 2, s.y - W!.h * 0.7) : 1e6; };
 
 // ---------- arrivals: only ever in the world ----------
-let nextArrival = 0;
-function arrive(src: Node): Node | null { if (!W || src.chain === undefined || reserve.get(src.chain) !== (src.step ?? 0) + 1) return null; const c = src.chain, i = reserve.get(c)!; if (i + 1 < SAMPLES[c].length) reserve.set(c, i + 1); else reserve.delete(c); return growFrom(src, sample(c, i, plan.beside(src.at))); }
-function growFrom(src: Node, n: Node) { n.g = 0; n.delay = 4.2; n.rate = 1 / 7; W!.add(n, src, false); return n; }
-function living(now: number) {
-  if (!W || !free() || view !== 'shared' || W.paused || now < nextArrival) return; nextArrival = now + 26000 + Math.random() * 20000;
-  const seenNow = W.nodes.filter((n) => { const s = W!.screen(n); return s.front && s.x > 30 && s.x < W!.w - 30 && s.y > 90 && s.y < W!.h - 170; }), src = seenNow.find((n) => n !== open && n.chain !== undefined && reserve.get(n.chain) === (n.step ?? 0) + 1); if (src) arrive(src);
-  // When everything has arrived, a few far ones become seeds again, out of sight, so it keeps living.
-  if (reserve.size < 7) for (const n of W.nodes) { if (n.chain === undefined || !n.step || n.step !== SAMPLES[n.chain].length - 1 || seenNow.includes(n) || n === open || reserve.has(n.chain)) continue; plan.forget(n.at); W.remove(n); reserve.set(n.chain, n.step); if (reserve.size > 12) break; }
+function growFrom(src: Node, n: Node) { n.g = 0; n.delay = 4.2; n.rate = 1 / 7; put(n, src, false); src.gave = Math.max(src.gave, 1); return n; }
+const arrivals = {
+  new(l: Line) {
+    if (shares.mineOnServer(l.id)) { tend(); return; } if (here().some((n) => n.id === l.id) || reported.includes(l.id)) return; if (l.text.length > 280) return;
+    const from = here().find((n) => n.id === l.parent && !n.gone), n = ofLine(l, from ? plan.beside(from.at) : plan.open()); if (from) growFrom(from, n); else { n.g = 0; n.delay = 0.5; n.rate = 1 / 7; put(n); } thin(); if (!W && dL.open && view === 'shared') fillList();
+  },
+  gone(id: string) { const n = here().find((o) => o.id === id); if (n) { if (n === open) hideCap(); drop(n, 0.8); } if (shares.mineOnServer(id)) tend(); if (!W && dL.open && view === 'shared') fillList(); },
+  reminded(id: string) { const n = here().find((o) => o.id === id); if (n && n.gave < 1) n.gave = 1; },
+  state(ok: boolean) { if (ok && reach === 'no') gather(); },
+};
+/** See what became of what this person shared, and let the world follow. */
+async function tend() {
+  if (!connected) return; const ids = await shares.catchUp(); if (!ids.length) return;
+  for (const id of ids) if (!shares.standing(id)) { const n = here().find((o) => o.id === id); if (n && n !== open) drop(n); } if (dL.open && view === 'mine') fillList();
 }
+/** Live messages can be missed: a phone that slept, a connection that dropped. So now and then, look again. */
+async function freshen() {
+  if (!connected || reach !== 'yes' || document.hidden) return; const ids = here().filter((n) => n.line && !n.gone).map((n) => n.id), [ok, f] = await Promise.all([ids.length ? server.still(ids) : null, server.fresh(10)]);
+  if (ok) for (const id of ids) if (!ok.has(id)) arrivals.gone(id); if (f && settle(f)) thin();
+}
+/** One quiet sentence when the connection is gone. Nothing blocks, nothing blinks. */
+function net() { const t = !connected || isDemo || !entered ? '' : !navigator.onLine ? 'You are offline. What you write is kept here.' : reach === 'no' ? 'The shared garden is out of reach. Trying again.' : reach === 'unknown' ? 'Gathering the lines nearby' : ''; if ($('net').textContent !== t) $('net').textContent = t; }
+addEventListener('offline', net); addEventListener('online', () => { net(); if (reach === 'no') gather(); tend(); });
 
 // ---------- me too ----------
 const newId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function meToo(n: Node, btn?: HTMLButtonElement) {
-  if (hasMine(n)) return; const e: Entry = { id: newId(), text: n.text, lang: n.lang, en: n.en, date: Date.now(), shared: false, fromOther: true, species: 'k' + n.kind, hue: n.hue, seed: hash(n.text + Date.now()) }, kept = save([...load(), e]);
+  if (hasMine(n)) return; if (n.line) server.remind(n.id); const e: Entry = { id: newId(), text: n.text, lang: n.lang, en: n.en, date: Date.now(), shared: false, fromOther: true, species: 'k' + n.kind, hue: n.hue, seed: hash(n.text + Date.now()) }, kept = save([...load(), e]);
   if (W && view === 'shared') { const k = growFrom(n, node({ ...ofEntry(e, plan.beside(n.at), 'k' + e.id), kind: n.kind, parent: n.id })); if (btn && open === n) { const mid = { at: { u: n.at.u * 0.72 + k.at.u * 0.28, v: n.at.v * 0.72 + k.at.v * 0.28 } } as Node, to = W.to(mid, 0.3); W.go(to, 5000); } }
-  if (btn) { cap.querySelector('.note')?.remove(); cap.querySelector('.body')!.append(el('p', 'note', kept ? 'Growing among yours too' : 'Here for now, but this browser is not letting us save it')); btn.textContent = 'Say it in my words'; btn.classList.add('done'); btn.onclick = () => openWrite(e); measure(); const b = cap.querySelector('.body')!; b.scrollTop = b.scrollHeight; }
+  if (btn) { cap.querySelector('.note')?.remove(); cap.querySelector('.body')!.append(el('p', 'note', kept ? 'Growing among yours too' : 'Here for now, but this browser is not letting us save it')); btn.textContent = 'Say it in my words'; btn.classList.add('done'); btn.onclick = () => openWrite(e, n.line ? n.id : undefined); measure(); const b = cap.querySelector('.body')!; b.scrollTop = b.scrollHeight; }
   say('Growing among yours too');
 }
 
 // ---------- yours, everyone's, garden, sky ----------
 function labels() {
   $('turn').textContent = W?.look === 'sky' ? 'Look down to the garden' : 'Look up to the sky'; $('own').textContent = view === 'shared' ? 'Only mine' : 'Everyone’s'; $('pause').textContent = W?.paused ? 'Let it move' : 'Stay still';
-  $('pause').hidden = !!W?.reduced; $('empty').hidden = !(view === 'mine' && !load().length && entered);
+  $('pause').hidden = !!W?.reduced; $('report').hidden = !open?.line; $('empty').hidden = !(view === 'mine' && !load().length && entered);
 }
 async function show(v: 'shared' | 'mine', keepCam = false) {
-  if (v === view) return; halt(); hideCap(); view = v; labels(); if (!W) return; const w = W;
-  for (const n of w.nodes) { n.gone = true; n.rate = 2.6; n.delay = 0; } const old = w.nodes, ths = w.threads; if (v === 'mine') { shared.nodes = [...old]; shared.threads = [...ths]; }
+  if (v === view) return; halt(); hideCap(); if (W && v === 'mine') { shared.nodes = W.nodes.filter((n) => !n.gone); shared.threads = W.threads.filter((t) => !t.from.gone && !t.to.gone); } view = v; labels(); if (!W) return; const w = W;
+  for (const n of w.nodes) { n.gone = true; n.rate = 2.6; n.delay = 0; }
   await wait(w.reduced ? 0 : 460); if (view !== v) return; const nodes = v === 'mine' ? mineNodes() : shared.nodes, threads = v === 'mine' ? [] : shared.threads;
   nodes.forEach((n) => { n.gone = false; n.g = w.reduced ? 1 : 0; n.rate = 0.75; n.delay = Math.random() * 0.7; }); w.load(nodes, threads); w.scope = scopeOf(); if (!keepCam) w.go(w.whole(), 1500); idleAt = performance.now() + 2000;
 }
@@ -122,13 +169,13 @@ $('pause').onclick = () => { closeMenu(); if (!W) return; W.paused = !W.paused; 
 // ---------- opening ----------
 function enter(quick = false) {
   if (entered) return; entered = true; flag.set('seen', '1'); $('opening').classList.add('gone'); $('opening').inert = true; body.classList.remove('pre'); $('gl').tabIndex = 0; labels(); if (!W) { if (body.classList.contains('plain')) showList(); return; }
-  W.enter(); rest = quick ? 3500 : 2600; idleAt = performance.now(); nextArrival = performance.now() + 30000; wake(quick ? 5000 : 14000); if (W.reduced) { const n = nearest(); if (n) read(n); } if (!quick) $('gl').focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+  W.enter(); rest = quick ? 3500 : 2600; idleAt = performance.now(); net(); wake(quick ? 5000 : 14000); if (W.reduced) { const n = nearest(); if (n) read(n); } if (!quick) $('gl').focus({ preventScroll: true, focusVisible: false } as FocusOptions);
 }
 $('enter').onclick = () => enter();
 
 // ---------- write ----------
 const dW = $<HTMLDialogElement>('d-write'), T = $<HTMLTextAreaElement>('w-text'), Lsel = $<HTMLSelectElement>('w-lang');
-let editing: Entry | null = null, writeLang = flag.get('lang') || defaultLang();
+let editing: Entry | null = null, reminder: string | undefined, writeLang = flag.get('lang') || defaultLang();
 for (const l of LANGS) { const o = el('option', '', l.own); o.value = l.code; if (l.code !== 'und') o.lang = l.code; Lsel.append(o); }
 const bare = () => !T.value.trim() || LANGS.some((l) => l.opening.trim() === T.value.trim());
 const dress = () => {
@@ -139,29 +186,43 @@ Lsel.onchange = () => { const b = bare(); writeLang = Lsel.value; flag.set('lang
 T.oninput = () => { T.value = T.value.replace(/\n+/g, ' '); $('w-err').textContent = ''; T.removeAttribute('aria-invalid'); dress(); };
 T.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $<HTMLFormElement>('w-form').requestSubmit(); } };
 const who = () => (document.querySelector('input[name=who]:checked') as HTMLInputElement).value;
-const whoNote = () => { $('w-note').textContent = who() === 'shared' ? 'In the real app, someone checks each shared line before it appears. For now, nothing leaves this device.' : 'It stays on this device, where only you can read it.'; };
+const whoNote = () => { $('w-err').textContent = ''; $('w-note').textContent = who() === 'shared' ? (connected ? 'A person reads each shared line before others can see it. Leave out names, places and contact details.' : 'This copy is not connected to the shared garden, so nothing leaves this device.') : sync.account ? 'Only you can read it, here and on your other devices.' : 'It stays on this device, where only you can read it.'; };
 document.querySelectorAll('input[name=who]').forEach((i) => ((i as HTMLInputElement).onchange = whoNote));
-function openWrite(edit: Entry | null = null) {
-  if (busy) return; halt(); editing = edit; if (!edit) hideCap(); T.value = edit ? edit.text : langOf(writeLang).opening; Lsel.value = edit ? edit.lang : writeLang; $('w-title').textContent = edit ? 'Say it in your own words' : 'What are you grateful to Allah for?'; $('w-go').textContent = edit ? 'Keep these words' : W?.look === 'sky' ? 'Send it up' : 'Plant it';
-  dW.querySelector('fieldset')!.hidden = !!edit; $('w-err').textContent = ''; (document.querySelector('input[name=who][value=private]') as HTMLInputElement).checked = true; whoNote(); if (edit) $('w-note').textContent = 'This changes your own line. The one that reminded you stays as it is.';
+function openWrite(edit: Entry | null = null, from?: string) {
+  if (busy) return; halt(); editing = edit; reminder = from; if (!edit) hideCap(); T.value = edit ? edit.text : langOf(writeLang).opening; Lsel.value = edit ? edit.lang : writeLang; $('w-title').textContent = edit ? 'Say it in your own words' : 'What are you grateful to Allah for?'; $('w-go').textContent = edit ? 'Keep these words' : W?.look === 'sky' ? 'Send it up' : 'Plant it';
+  dW.querySelector('fieldset')!.hidden = !!edit && !from; $('w-err').textContent = ''; (document.querySelector('input[name=who][value=private]') as HTMLInputElement).checked = true; whoNote(); if (edit && !from) $('w-note').textContent = edit.fromOther ? 'This changes your own line. The one that reminded you stays as it is.' : shares.shareOf(edit.id) ? 'This changes your own copy. The shared one stays as you wrote it, until you take it back.' : 'This changes your own line.';
   dW.showModal(); dress(); T.focus(); if (edit) T.select(); else T.setSelectionRange(T.value.length, T.value.length);
 }
 $('write').onclick = () => openWrite();
-$<HTMLFormElement>('w-form').onsubmit = (ev) => {
-  ev.preventDefault(); const text = T.value.trim().replace(/\s+/g, ' '); if (bare()) { $('w-err').textContent = 'Write a few words first'; T.setAttribute('aria-invalid', 'true'); T.focus(); return; } const lang = detect(text, Lsel.value);
-  if (editing) { const id = editing.id, same = text === editing.text; save(load().map((e) => (e.id === id ? { ...e, text, lang, en: same ? e.en : undefined } : e))); dW.close(); let n: Node | undefined; for (const o of [...(W?.nodes ?? []), ...shared.nodes]) if (o.id === id || o.id === 'k' + id) { o.text = text; o.lang = lang; if (!same) o.en = undefined; if (W?.nodes.includes(o)) n = o; } if (n) read(n, { note: 'These are your words now' }); return; }
-  plantLine(text, lang, who() === 'shared');
+const REFUSED: Record<string, string> = { link: 'Shared lines cannot hold links. Take it out, or keep this one private.', contact: 'Shared lines cannot hold phone numbers, addresses or account names. Take it out, or keep this one private.', slow: 'Many lines have come from your connection just now. Keep this one private, or share it a little later.', other: 'This line could not be shared. You can keep it private.' };
+const refuse = (t: string) => { $('w-err').textContent = t; T.setAttribute('aria-invalid', 'true'); T.focus(); };
+let sending = false;
+/** Shared lines are offered to the server first, so a problem is said while the words are still in hand. */
+async function offer(e: Entry, parent?: string): Promise<shares.Sent | null> {
+  if (!connected) return 'sent'; sending = true; const go = $<HTMLButtonElement>('w-go'), was = go.textContent!; go.textContent = 'Sending'; go.setAttribute('aria-disabled', 'true'); const r = await shares.send(e, parent); go.textContent = was; go.removeAttribute('aria-disabled'); sending = false; return r;
+}
+$<HTMLFormElement>('w-form').onsubmit = async (ev) => {
+  ev.preventDefault(); if (sending) return; const text = T.value.trim().replace(/\s+/g, ' '); if (bare()) return refuse('Write a few words first'); const lang = detect(text, Lsel.value), share = who() === 'shared' && !dW.querySelector('fieldset')!.hidden;
+  if (editing) {
+    const was = editing, same = text === was.text, e: Entry = { ...was, text, lang, en: same ? was.en : undefined, shared: was.shared || share }; if (share) { const r = await offer(e, reminder); if (r && REFUSED[r]) return refuse(REFUSED[r]); }
+    save(load().map((o) => (o.id === was.id ? e : o))); dW.close(); let n: Node | undefined; for (const o of [...(W?.nodes ?? []), ...shared.nodes]) if (o.id === was.id || o.id === 'k' + was.id) { o.text = text; o.lang = lang; o.shared = e.shared; if (!same) o.en = undefined; if (W?.nodes.includes(o)) n = o; }
+    if (n) read(n, { note: share ? shareNote(e) : 'These are your words now' }); else if (!W) showList(); return;
+  }
+  const h = hash(text + Date.now()), e: Entry = { id: newId(), text, lang, date: Date.now(), shared: share, fromOther: false, species: 'k' + (h % 37), hue: (h >>> 7) % HUES, seed: h };
+  if (share) { const r = await offer(e); if (!dW.open) return void shares.withdraw(e.id); if (r && REFUSED[r]) return refuse(REFUSED[r]); }
+  plantLine(e);
 };
-async function plantLine(text: string, lang: string, share: boolean) {
-  writeLang = Lsel.value; flag.set('lang', writeLang); const h = hash(text + Date.now()), e: Entry = { id: newId(), text, lang, date: Date.now(), shared: share, fromOther: false, species: 'k' + (h % 37), hue: (h >>> 7) % HUES, seed: h }, note = share ? 'In the real app, it would be checked before others see it. For now, only you do.' : 'Kept on this device, where only you can read it';
+const shareNote = (e: Entry) => { const s = shares.shareOf(e.id); return !connected ? 'Kept on this device. This copy is not connected to the shared garden.' : s?.care ? shares.CARE : s?.state === 'sending' ? 'You seem to be offline. It is kept here, and will be sent when you are back.' : 'Thank you. A person will read it before others can see it.'; };
+async function plantLine(e: Entry) {
+  const { text, shared: share } = e; writeLang = Lsel.value; flag.set('lang', writeLang); const note = share ? shareNote(e) : sync.account ? 'Kept in your garden, where only you can read it' : 'Kept on this device, where only you can read it';
   // Mirror the textarea so each letter can be measured where it stands.
   const cs = getComputedStyle(T), r = T.getBoundingClientRect(), m = el('div', '', text); Object.assign(m.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', font: cs.font, lineHeight: cs.lineHeight, padding: cs.padding, direction: cs.direction, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', visibility: 'hidden' }); body.append(m); const glyphs = lift(m); m.remove();
-  const kept = save([...load(), e]), said = kept ? note : 'Here for now, but this browser is not letting us save it'; dW.close(); if (!W) { view = share ? 'shared' : 'mine'; if (share) shared.nodes.push(ofEntry(e, plan.open())); labels(); showList(); return; }
+  const kept = save([...load(), e]), said = kept ? note : 'Here for now, but this browser is not letting us save it'; dW.close(); if (!W) { view = share ? 'shared' : 'mine'; if (share) shared.nodes.push(ofEntry(e, plan.open())); labels(); showList(); $('l-note').textContent = said; say(said); return; }
   busy = true; body.classList.add('busy'); const w = W, goal = share ? 'shared' : 'mine', moving = view !== goal ? show(goal, true) : null; $('empty').hidden = true;
   const at = share ? plan.beside((nearest() ?? { at: { u: 0, v: 0.3 } }).at) : spiral(load().length - 1, load().length), n = ofEntry(e, at); n.g = 0; n.delay = 1e9; n.rate = 1 / 4.2; w.scope = scopeOf();
   const place = async () => { if (moving) await moving; for (const o of w.nodes.filter((o) => o.id === n.id)) w.remove(o); w.add(n); w.shiftTo = -w.h * 0.215; await w.go(w.to(n, 0.8), 3000); }; const ready = place();
   if (w.reduced) await ready; else await Promise.all([ready, ritual.plant(glyphs, () => { const s = w.screen({ ...n, g: w.look === 'garden' ? 0 : 1 }); return { x: s.x, y: s.y }; }, w.look === 'sky')]);
-  n.delay = 0; w.lit = n.id; if (share) shared.nodes = w.nodes; await wait(w.reduced ? 100 : 3600); busy = false; body.classList.remove('busy'); labels(); read(n, { note: said, stay: true });
+  n.delay = 0; w.lit = n.id; await wait(w.reduced ? 100 : 3600); busy = false; body.classList.remove('busy'); labels(); read(n, { note: said, stay: true }); if (shares.shareOf(e.id)?.care) rest = 180000;
 }
 
 // ---------- list and about ----------
@@ -170,20 +231,49 @@ $('menu').onclick = () => { const m = $('menu-items'); m.hidden = !m.hidden; $('
 $('menu-items').onkeydown = (e) => { if (e.key === 'Escape') { closeMenu(); $('menu').focus(); } }; $('top').addEventListener('focusout', (e) => { if (e.relatedTarget && !$('top').contains(e.relatedTarget as HTMLElement)) closeMenu(); });
 function showList() { closeMenu(); fillList(); if (!dL.open) dL.showModal(); } $('list').onclick = showList; $('about').onclick = () => { closeMenu(); $<HTMLDialogElement>('d-about').showModal(); };
 document.querySelectorAll('dialog').forEach((d) => { d.addEventListener('click', (e) => { const r = d.getBoundingClientRect(), m = e as MouseEvent; if (e.target === d && m.detail && (m.clientX < r.left || m.clientX > r.right || m.clientY < r.top || m.clientY > r.bottom)) d.close(); }); d.querySelectorAll('[data-close]').forEach((b) => ((b as HTMLElement).onclick = () => d.close())); d.addEventListener('close', () => (idleAt = performance.now())); });
+const listNote = (real: boolean, ours: boolean) => (real ? 'Some of what people have shared, nearest first.' : reach === 'no' && connected ? 'The shared garden is out of reach just now.' : '') + (ours ? ' Lines marked “starter” were written by us, until more people have shared.' : '');
 function fillList() {
-  const own = view === 'mine', items = own ? [...load()].reverse().map((e) => ({ e, p: ofEntry(e, { u: 0, v: 0 }) })) : (W ? W.nodes : shared.nodes).filter((p) => !p.gone && !p.id.startsWith('k')).map((p) => ({ e: null, p }));
-  $('l-title').textContent = own ? 'Yours' : 'Everyone’s'; $('l-note').textContent = own ? (items.length ? 'Newest first. Kept in this browser.' : 'Nothing here yet. What you write or say me too to is kept here, in this browser.') : 'Samples written for this prototype.';
+  $('keep').hidden = view !== 'mine' || !(sync.account || google); $('keep-in').hidden = !!sync.account; $('keep-out').hidden = !sync.account; $('keep-who').textContent = sync.account ? `Signed in${sync.account.email ? ' as ' + sync.account.email : ''}. Your garden is kept on each device where you sign in.` : 'Sign in with Google to keep your garden on all your devices. You never need to, to read, write or share.'; $('more').hidden = view === 'mine' || small || reach !== 'yes';
+  const own = view === 'mine', items = own ? [...load()].reverse().map((e) => ({ e, p: ofEntry(e, { u: 0, v: 0 }) })) : here().filter((p) => !p.gone && !p.id.startsWith('k')).map((p) => ({ e: null, p }));
+  $('l-title').textContent = own ? 'Yours' : 'Everyone’s'; $('l-note').textContent = own ? (items.length ? `Newest first. ${sync.account ? 'Kept in your account and on this device.' : 'Kept on this device only.'}` : 'Nothing here yet. What you write or say me too to is kept here.') : listNote(items.some(({ p }) => p.line), items.some(({ p }) => p.chain !== undefined));
   $('l-items').replaceChildren(...items.map(({ e, p }) => {
-    const li = el('li'), s = said(p, () => {}), acts = el('div', 'acts'); li.append(s.orig); if (s.tr) li.append(s.tr);
+    const li = el('li'), s = tell(p, () => {}), acts = el('div', 'acts'); li.append(s.orig); if (s.tr) li.append(s.tr);
     if (!p.mine) { const b = el('button', 'metoo', hasMine(p) ? 'In yours too' : 'Me too'); b.type = 'button'; b.disabled = hasMine(p); b.onclick = () => { meToo(p); b.textContent = 'In yours too'; b.setAttribute('aria-disabled', 'true'); b.onclick = null; }; acts.append(b); }
     if (s.toggle) acts.append(s.toggle);
+    if (p.chain !== undefined) acts.append(el('span', 'cap-s', 'Starter')); if (p.line) { const b = el('button', 'quiet dim', 'Report'); b.type = 'button'; b.onclick = () => openReport(p, li); acts.append(b); }
     if (e) {
-      acts.prepend(el('span', 'cap-s', day(e.date) + (e.shared ? ', shared' : ''))); const ed = el('button', 'quiet', 'Edit'); ed.type = 'button'; ed.onclick = () => { dL.close(); openWrite(load().find((o) => o.id === e.id)!); }; acts.append(ed);
+      acts.prepend(el('span', 'cap-s', day(e.date))); const f = shares.fate(e); if (f) li.append(el('p', 'note', f)); const ed = el('button', 'quiet', 'Edit'); ed.type = 'button'; ed.onclick = () => { dL.close(); openWrite(load().find((o) => o.id === e.id)!); }; acts.append(ed);
+      if (shares.shareOf(e.id) && shares.standing(e.id)) { const st = el('button', 'quiet', 'Stop sharing'); st.type = 'button'; st.onclick = async () => { save(load().map((o) => (o.id === e.id ? { ...o, shared: false } : o))); const n = here().find((o) => o.id === e.id); if (n) drop(n); st.textContent = (await shares.withdraw(e.id)) ? 'No longer shared' : 'It will be taken back when you are online'; st.setAttribute('aria-disabled', 'true'); st.onclick = null; li.querySelector('.note')?.remove(); }; acts.append(st); }
       const rm = el('button', 'quiet', 'Remove'); rm.type = 'button'; rm.onblur = () => { delete rm.dataset.sure; rm.textContent = 'Remove'; };
-      rm.onclick = () => { if (!rm.dataset.sure) { rm.dataset.sure = '1'; rm.textContent = 'Remove for good?'; return; } save(load().filter((o) => o.id !== e.id)); shared.nodes = shared.nodes.filter((o) => o.id !== e.id && o.id !== 'k' + e.id); shared.threads = shared.threads.filter((t) => t.to.id !== 'k' + e.id); hideCap(); if (W && view === 'mine') { W.load(mineNodes(), []); W.scope = scopeOf(); } labels(); const nx = (li.nextElementSibling ?? li.previousElementSibling)?.querySelector('button') as HTMLElement | null; li.remove(); if (nx) nx.focus(); else dL.close(); }; acts.append(rm);
+      rm.onclick = () => { if (!rm.dataset.sure) { rm.dataset.sure = '1'; rm.textContent = 'Remove for good?'; return; } shares.withdraw(e.id); save(load().filter((o) => o.id !== e.id)); shared.nodes = shared.nodes.filter((o) => o.id !== e.id && o.id !== 'k' + e.id); shared.threads = shared.threads.filter((t) => t.to.id !== 'k' + e.id); hideCap(); if (W && view === 'mine') { W.load(mineNodes(), []); W.scope = scopeOf(); } labels(); const nx = (li.nextElementSibling ?? li.previousElementSibling)?.querySelector('button') as HTMLElement | null; li.remove(); if (nx) nx.focus(); else dL.close(); }; acts.append(rm);
     }
     li.append(acts); return li;
   }));
+}
+
+$('more').onclick = async () => { const b = $('more'); b.textContent = 'Fetching'; const l = await server.near(20); b.textContent = 'More lines'; if (!l) { $('l-note').textContent = 'The shared garden is out of reach just now. Try again in a moment.'; return; } const n = settle(l, false); if (l.length < 20 || !n) small = true; const at = $('l-items').children.length; fillList(); ($('l-items').children[at]?.querySelector('button') as HTMLElement | null)?.focus(); };
+
+// ---------- report ----------
+const dR = $<HTMLDialogElement>('d-report'); let about: Node | null = null, aboutLi: HTMLElement | null = null;
+function openReport(n: Node, li: HTMLElement | null = null) { about = n; aboutLi = li; $('r-words').replaceChildren(said(n, () => {}).orig); $('r-err').textContent = ''; $<HTMLFormElement>('r-form').reset(); $('r-tr').hidden = !n.tr; halt(); dR.showModal(); }
+$('report').onclick = () => { closeMenu(); if (open?.line) openReport(open); };
+$<HTMLFormElement>('r-form').onsubmit = async (ev) => {
+  ev.preventDefault(); const why = (dR.querySelector('input[name=why]:checked') as HTMLInputElement | null)?.value, n = about; if (!n) return; if (!why) { $('r-err').textContent = 'Choose what is wrong'; return; }
+  const go = $('r-go'); go.textContent = 'Sending'; const r = await server.report(n.id, why); go.textContent = 'Send to the reviewer'; if (!r?.ok) { $('r-err').textContent = 'That could not be sent just now. Please try again.'; return; }
+  dR.close(); if (why !== 'translation') { reported.push(n.id); flag.set('reported', reported.slice(-200).join(',')); if (n === open) hideCap(); drop(n); aboutLi?.remove(); } $('net').textContent = 'Thank you. A person will look at it.'; setTimeout(net, 6000);
+};
+
+// ---------- your garden on your other devices, only if you ask ----------
+let google = false;
+/** Something came in from another device, or left with signing out: show it as it now is. */
+function refreshMine() { if (view === 'mine' && W && !busy) { hideCap(); W.load(mineNodes(), []); W.scope = scopeOf(); } const es = load(); for (const n of here()) if (n.mine && !n.id.startsWith('k') && !es.some((e) => e.id === n.id)) drop(n); if (view === 'shared') ownShared(); labels(); if (dL.open) fillList(); }
+$('keep-in').onclick = async () => { $('keep-in').textContent = 'Opening Google'; if (!(await sync.signIn().catch(() => false))) $('keep-in').textContent = 'That did not work. Try again'; };
+$('sign-out').onclick = async () => { const b = $('sign-out'); b.textContent = 'Saving first'; const ok = await sync.signOut().catch(() => false); b.textContent = 'Sign out'; $('keep-msg').textContent = ok ? 'Signed out. Your garden is safe in your account and no longer on this device.' : 'Your latest lines could not be saved to your account, so you are still signed in. Try again when you are online.'; };
+$('forget').onclick = async () => { const b = $('forget'); if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Delete it for good?'; return; } const ok = await sync.forget().catch(() => false); delete b.dataset.sure; b.textContent = 'Delete my account'; $('keep-msg').textContent = ok ? 'Your account and everything in it are deleted. What is on this device stays here.' : 'That could not be done just now. Please try again.'; if (ok) fillList(); };
+$('forget').onblur = () => { const b = $('forget'); delete b.dataset.sure; b.textContent = 'Delete my account'; };
+if (connected) {
+  server.watchErrors(); server.canTranslate().then((on) => (canTr = on)); sync.begin(refreshMine).catch(() => false).then(async (back) => { google = await sync.available(); if (back) { $('keep-msg').textContent = sync.account ? '' : 'Signing in did not finish. Nothing has changed.'; if (!entered) enter(true); await show('mine'); view = 'mine'; showList(); } }); tend(); setInterval(() => { if (!document.hidden) { tend(); freshen(); } }, 240000);
+  let left = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { left = Date.now(); return; } tend(); if (Date.now() - left > 20000) freshen(); }); setTimeout(() => server.live(arrivals).catch(() => {}), 2500); setTimeout(net, 4000);
 }
 
 // ---------- hands ----------
@@ -217,15 +307,15 @@ addEventListener('keydown', (e) => { if (entered) wake(9000); if (/^(Tab|Arrow)/
 const vv = window.visualViewport; if (vv) { const f = () => root.style.setProperty('--kb', Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px'); vv.addEventListener('resize', f); vv.addEventListener('scroll', f); }
 
 // ---------- start ----------
-body.classList.add('pre'); cap.inert = true; buildShared(); labels(); if (q.has('garden')) view = 'mine';
+body.classList.add('pre'); cap.inert = true; if (!isDemo) gather(); labels(); if (q.has('garden')) view = 'mine';
 (async () => {
   try {
     const { World } = await import('./world/world'), w = new World($<HTMLCanvasElement>('gl')); W = w; w.reduced = mq.matches; mq.addEventListener('change', () => { w.reduced = mq.matches; halt(); });
     if (view === 'mine') { w.load(mineNodes(), []); w.scope = scopeOf(); Object.assign(w.view, w.whole()); } else w.load(shared.nodes, shared.threads);
     // Without a graphics chip, begin in the lighter of the two.
     const want = q.get('look') || flag.get('look') || (w.level === 4 ? 'sky' : ''); if (want === 'sky') { w.look = 'sky'; w.tilt = 1; Object.assign(w.view, w.whole()); }
-    w.frames.push((now) => { living(now); if (entered && !carrying && !w.reduced && !w.paused && free() && !w.held && now - idleAt > rest && w.nodes.length && !cap.querySelector(':focus-visible')) carry(); });
+    w.frames.push((now) => { if (entered && !carrying && !w.reduced && !w.paused && free() && !w.held && now - idleAt > rest && w.nodes.length && !cap.querySelector(':focus-visible')) carry(); });
     gl.classList.add('on'); if (q.has('garden') || entered) { entered = false; enter(true); w.opening = 0; } labels();
   } catch (err) { console.warn('3D is not available here, showing the list instead', err); body.classList.add('plain'); if (q.has('garden') || entered) { entered = false; enter(true); } }
-  if (import.meta.env.DEV) Object.assign(window, { mz: { get W() { return W; }, read, show, reserve, arrive, carry, get open() { return open; }, } });
+  if (import.meta.env.DEV) Object.assign(window, { mz: { get W() { return W; }, get shared() { return here(); }, read, show, carry, roll, tend, freshen, get open() { return open; } } });
 })();

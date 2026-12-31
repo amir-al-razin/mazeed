@@ -17,9 +17,11 @@ export function load(): Entry[] {
   } catch { mem = []; }
   return mem!;
 }
-/** Returns false when the browser refuses to store (private mode, full disk). */
-export function save(list: Entry[]): boolean {
-  mem = list;
+let heard: (() => void) | null = null;
+export const onSave = (f: () => void) => { heard = f; };
+/** Returns false when the browser refuses to store (private mode, full disk). quiet: it came from another device, so do not send it back. */
+export function save(list: Entry[], quiet = false): boolean {
+  mem = list; if (!quiet) heard?.();
   if (isDemo) return true;
   try { localStorage.setItem(KEY, JSON.stringify(list)); return true; } catch { return false; }
 }

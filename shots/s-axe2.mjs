@@ -1,0 +1,9 @@
+import { readFileSync } from 'node:fs'; const axe = readFileSync('/tmp/mz-axe/node_modules/axe-core/axe.min.js', 'utf8'), pw = readFileSync('/tmp/mazeed-local-reviewer', 'utf8').trim();
+import { share, visitor, wait } from '../tests/local.mjs';
+export default async (p) => {
+  const scan = async (n) => { await p.eval(axe + ';1'); const r = await p.eval("axe.run(document,{resultTypes:['violations']}).then(r=>r.violations.map(v=>v.id+' ['+v.impact+'] '+v.nodes.slice(0,3).map(n=>n.target+' '+(n.any[0]?.message||'').slice(0,140)).join(' | ')))"); console.log('AXE', n, r.length ? r : 'clean'); }, o = { clock: false, reduced: true, touch: true };
+  const go = async (u) => { await p.open(u, 390, 844, o).catch(() => {}); await wait(700); };
+  await go('privacy.html'); await scan('privacy'); await p.shot('shots/final/real/30-privacy.png'); await go('terms.html'); await scan('terms'); const V = visitor(); await share(V, 'i want to die, and still the tea was warm'); await share(V, 'الحمد لله على الشاي', 'ar');
+  await go('review.html'); await scan('review door'); await p.eval(`document.getElementById('pw').value=${JSON.stringify(pw)}; document.getElementById('door-go').click()`); await wait(1500); await scan('review list'); await p.shot('shots/final/real/21-review.png'); await p.eval(`document.querySelector('[data-show=problems]').click()`); await wait(600); await scan('problems');
+  await go(''); await wait(1500); await p.eval("document.getElementById('enter').click()"); await wait(600); await p.eval("mz.read(mz.shared.find(n=>n.line)??mz.shared[0])"); await wait(500); await p.eval("document.getElementById('report').hidden=false;document.getElementById('d-report').showModal()"); await wait(500); await scan('report'); await p.eval("document.getElementById('d-report').close(); document.getElementById('keep').hidden=false; document.getElementById('list').click()"); await wait(500); await scan('list and account');
+};

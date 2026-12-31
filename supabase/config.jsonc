@@ -1,0 +1,50 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Its own name and ports (553xx), so it never meets another project on the same computer.
+  "project_id": "mazeed",
+  "api": {
+    "enabled": true,
+    "port": 55321,
+    "schemas": ["public"],
+    "extra_search_path": ["public", "extensions"],
+    "max_rows": 1000,
+    // Nothing is reachable from outside unless a migration grants it.
+    "auto_expose_new_tables": false
+  },
+  "db": {
+    "port": 55322,
+    "shadow_port": 55320,
+    "health_timeout": "2m",
+    "major_version": 17,
+    "pooler": { "enabled": false, "port": 55329 },
+    "migrations": { "enabled": true, "schema_paths": [] },
+    "seed": { "enabled": false, "sql_paths": [] }
+  },
+  "realtime": { "enabled": true },
+  "studio": { "enabled": false, "port": 55323 },
+  "local_smtp": { "enabled": false, "port": 55324 },
+  "storage": { "enabled": false },
+  "analytics": { "enabled": false, "port": 55327 },
+  "auth": {
+    "enabled": true,
+    "site_url": "https://amir-al-razin.github.io/mazeed/",
+    "additional_redirect_urls": ["https://amir-al-razin.github.io/mazeed/"],
+    "jwt_expiry": 3600,
+    "enable_refresh_token_rotation": true,
+    "refresh_token_reuse_interval": 10,
+    "enable_signup": true,
+    "enable_anonymous_sign_ins": false,
+    "minimum_password_length": 20,
+    "rate_limit": { "sign_in_sign_ups": 10, "token_refresh": 150, "token_verifications": 10 },
+    // Only the reviewer signs in with a password. The hook below refuses any new account that does not come from Google.
+    "email": { "enabled": true, "enable_confirmations": true, "double_confirm_changes": true, "secure_password_change": true, "max_frequency": "60s" },
+    // To turn on "keep your garden across devices", follow OWNER.md. It is switched on in the Supabase dashboard, not here.
+    "sms": { "enabled": false },
+    "hook": {
+      "before_user_created": { "enabled": true, "uri": "pg-functions://postgres/private/before_user_created" }
+    }
+  },
+  "edge_runtime": { "enabled": true, "policy": "per_worker", "inspector_port": 55383, "deno_version": 2 },
+  // Visitors have no account, so there is no token to check. The function guards itself.
+  "functions": { "translate": { "verify_jwt": false } }
+}

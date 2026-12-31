@@ -13,12 +13,13 @@ export const LANGS: Lang[] = [
   { code: 'de', own: 'Deutsch', english: 'German', opening: 'Alhamdulillah für ', hint: '' },
   { code: 'und', own: 'Another language', english: 'another language', opening: '', hint: '' },
 ];
-export const VIEWER = 'en';
 export const langOf = (code: string) => LANGS.find((l) => l.code === code) ?? LANGS[LANGS.length - 1];
 export const defaultLang = () => {
   const c = (navigator.language || 'en').slice(0, 2).toLowerCase();
   return LANGS.some((l) => l.code === c) ? c : 'en';
 };
+/** Translations are offered into the language the reader's browser speaks. */
+export const VIEWER = defaultLang();
 export const isRtl = (text: string) => /^[^\p{L}]*[\u0590-\u08ff\ufb1d-\ufefc]/u.test(text);
 
 /** Correct the chosen language only when the script plainly contradicts it. */

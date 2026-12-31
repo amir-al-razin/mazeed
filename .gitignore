@@ -2,5 +2,8 @@ node_modules
 dist
 .DS_Store
 *.local
+.env*.local
+*password*
+supabase/.env*
 shots/wip
 shots/final

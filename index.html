@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Mazeed, a shared garden of gratitude</title>
-  <meta name="description" content="Write one thing you are grateful to Allah for and watch it take its place in a garden and a sky. A prototype: the other lines are samples, and what you write stays on your device.">
+  <meta name="description" content="Write one thing you are grateful to Allah for and watch it take its place in a garden and a sky. Keep it to yourself, or share it without your name.">
   <link rel="canonical" href="https://amir-al-razin.github.io/mazeed/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Mazeed">
@@ -33,6 +33,7 @@
         <button type="button" id="whole">See everything</button>
         <button type="button" id="pause"></button>
         <button type="button" id="list">Read as a list</button>
+        <button type="button" id="report" hidden>Report this line</button>
         <button type="button" id="about">About Mazeed</button>
       </div>
     </header>
@@ -45,7 +46,6 @@
       <p class="cite">From Qur’an 14:7, Ibrahim</p>
       <p class="lede">Write one thing you are grateful to Allah for.</p>
       <button type="button" class="solid" id="enter">Come in</button>
-      <p class="proto">A prototype. Other people’s lines are samples, and nothing you write leaves this device.</p>
     </section>
 
     <section class="empty" id="empty" hidden>
@@ -55,6 +55,7 @@
 
     <article class="cap" id="cap" aria-label="The open line"></article>
 
+    <p class="net" id="net" role="status"></p>
     <button type="button" class="write" id="write">Write</button>
   </main>
   <p class="sr" id="say" role="status"></p>
@@ -88,6 +89,13 @@
     <div class="sheet-top"><h2 id="l-title"></h2><button type="button" class="x" data-close>Close</button></div>
     <p class="fine" id="l-note"></p>
     <ul id="l-items" role="list"></ul>
+    <button type="button" class="quiet" id="more" hidden>More lines</button>
+    <section class="keep" id="keep" aria-label="Your garden on your other devices" hidden>
+      <p class="fine" id="keep-who"></p>
+      <button type="button" class="solid" id="keep-in">Sign in with Google</button>
+      <div class="acts" id="keep-out" hidden><button type="button" class="quiet" id="sign-out">Sign out</button><button type="button" class="quiet" id="forget">Delete my account</button></div>
+      <p class="fine" id="keep-msg" role="status"></p>
+    </section>
   </dialog>
 
   <dialog class="leaf" id="d-about" aria-labelledby="a-title">
@@ -100,12 +108,30 @@
       <p>When a line reminds somebody of a blessing of their own, a thread of light runs from it to a new one, then fades.</p>
       <p>People write in their own language and their words stay as they wrote them. Open a line and tap its words to read a translation.</p>
       <p>Leave it alone and it moves slowly from one line to the next. Touch the screen and the few controls appear. Drag to move, pinch to come closer, tap a flower or star to read it.</p>
-      <h3>What is real in this prototype</h3>
-      <p>Other people’s lines are samples written for the prototype, and so are their translations. New arrivals are simulated.</p>
-      <p>What you write is kept in this browser and is not sent anywhere. In the real app, shared lines are checked before anyone sees them. There is no translation service here, so your own lines are not translated.</p>
-      <h3>For reviewing</h3>
-      <p>These open a temporary place and leave yours untouched: <a href="?garden=empty">an empty one</a>, <a href="?garden=50">50 lines</a>, <a href="?garden=500">500 lines</a>, <a href="./">back to yours</a>.</p>
+      <h3>What is shared, and what is not</h3>
+      <p>What you keep private stays on this device. It goes to our server only if you sign in to keep your garden on several devices.</p>
+      <p>A line you share is sent without your name. A person reads it before anyone else can see it, and you can take it back whenever you like from Only mine, in the list.</p>
+      <p>When you say me too, the writer may learn that their line reminded someone. Nobody is told who, or how many.</p>
+      <p>Until enough people have shared, a few starter lines written by us keep the place company. They say so, and they leave as real ones come.</p>
+      <p>Translations are made by a machine and can be wrong. The writer’s own words always come first.</p>
+      <p><a href="privacy.html">Privacy</a> <span aria-hidden="true">&nbsp;</span> <a href="terms.html">Terms</a></p>
     </div>
+  </dialog>
+  <dialog class="leaf" id="d-report" aria-labelledby="r-title">
+    <form method="dialog" id="r-form" novalidate>
+      <div class="sheet-top"><h2 id="r-title">What is wrong with this line?</h2><button type="button" class="x" data-close>Close</button></div>
+      <div id="r-words"></div>
+      <fieldset class="col">
+        <legend class="sr">What is wrong</legend>
+        <label><input type="radio" name="why" value="harmful"><span>It is unkind or harmful</span></label>
+        <label><input type="radio" name="why" value="private"><span>It gives away someone’s private details</span></label>
+        <label id="r-tr"><input type="radio" name="why" value="translation"><span>The translation is wrong</span></label>
+        <label><input type="radio" name="why" value="other"><span>Something else</span></label>
+      </fieldset>
+      <p class="err" id="r-err" role="alert"></p>
+      <p class="fine">Nothing about you is sent with it.</p>
+      <button class="solid wide" type="submit" id="r-go">Send to the reviewer</button>
+    </form>
   </dialog>
   <script type="module" src="/src/main.ts"></script>
 </body>

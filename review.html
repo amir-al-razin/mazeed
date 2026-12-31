@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1a26">
+  <link rel="icon" href="/seed.svg" type="image/svg+xml">
+  <title>Review, Mazeed</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+</head>
+<body class="page">
+  <main id="main">
+    <form id="door" hidden>
+      <h1>Review</h1>
+      <p>This page is for the person who reads each line before it is shared.</p>
+      <input type="text" name="username" value="reviewer" autocomplete="username" hidden>
+      <label for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="current-password" required>
+      <p class="err" id="door-err" role="alert"></p>
+      <button class="solid" id="door-go">Open</button>
+    </form>
+    <div id="room" hidden>
+      <header><h1>Review</h1><button type="button" class="quiet" id="out">Sign out</button></header>
+      <nav id="tabs" aria-label="Which lines">
+        <button type="button" data-show="waiting">Waiting</button><button type="button" data-show="reported">Reported</button><button type="button" data-show="up">Shared</button><button type="button" data-show="hidden">Hidden</button><button type="button" data-show="declined">Declined</button><button type="button" data-show="problems">Problems</button>
+      </nav>
+      <p id="hint" class="fine"></p>
+      <label id="find-row" hidden><span class="sr">Find words</span><input id="find" type="search" placeholder="Find words in a line"></label>
+      <ul id="items" role="list"></ul>
+      <button type="button" class="quiet" id="older" hidden>Show more</button>
+    </div>
+  </main>
+  <p id="toast" role="status"></p>
+  <script type="module" src="/src/pages/review.ts"></script>
+</body>
+</html>

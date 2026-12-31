@@ -120,3 +120,10 @@ input[type='radio'] { appearance: none; width: 18px; height: 18px; border: 1.5px
 @media (max-height: 700px) { .opening { padding-top: 48px; } .ayah { line-height: 1.8; } .lede { font-size: 17px; margin-bottom: 12px; } }
 @media (max-height: 480px) { .opening { padding: 40px 24px 12px; } .meaning br, .lede { display: none; } .ayah { font-size: 32px; line-height: 1.7; } .meaning { font-size: 19px; margin-top: 12px; } .cite { margin: 2px 0 auto; } .proto { margin-top: 6px; max-width: none; } .cap .body { bottom: 47%; max-height: calc(53% - 34px); } .cap .said, .cap .said.long { font-size: 24px; line-height: 33px; } .cap .said:lang(ur) { font-size: 20px; line-height: 48px; } .cap .said:lang(ar) { font-size: 27px; line-height: 46px; } .cap .acts { bottom: 60px; } .write { bottom: 8px; } }
 @media (max-width: 345px) { .solid { padding-inline: 20px; } }
+
+/* one quiet sentence about the connection */
+.net { position: absolute; z-index: 2; inset: calc(56px + env(safe-area-inset-top)) 26px auto; text-align: center; font-size: 16px; line-height: 22px; color: #dfe0d8; text-shadow: 0 0 8px rgb(8 22 30 / .9), 0 0 3px rgb(8 22 30 / .7); text-wrap: balance; pointer-events: none; } .net:empty { display: none; }
+.quiet.dim { color: var(--cream-2); } #more { display: block; margin: 6px auto 0; }
+.keep { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 16px; display: grid; gap: 12px; justify-items: start; } .keep .acts { justify-content: flex-start; margin-inline-start: -14px; } .keep .fine:empty { display: none; }
+fieldset.col { flex-direction: column; margin-block: 14px 6px; } #r-words { padding: 4px 0 2px; } #d-report .solid.wide { width: 100%; margin-top: 14px; }
+[aria-disabled='true'].solid { opacity: .7; }
