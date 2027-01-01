@@ -13,7 +13,7 @@ test('nobody can send words there, and presence is open nowhere else', async () 
   const g = await join('g1', 'garden').catch(() => null), h = await join('g2', 'garden').catch(() => null); await wait(900); for (const x of [g, h]) { if (x) { assert.equal(x.n(), 0); await x.end(); } } await a.end(); await b.end();
 });
 test('it is said properly in every language', () => {
-  const t = (n, l) => words(n, l).join(''); assert.equal(t(3, 'en'), '3 people here now'); assert.equal(t(2, 'ar'), 'شخصان هنا الآن'); assert.match(t(3, 'ar'), /أشخاص/); assert.match(t(12, 'ar'), /شخصًا/); assert.match(t(100, 'ar'), /شخص هنا/); assert.equal(t(3, 'bn'), 'এখন এখানে ৩ জন আছেন');
+  const t = (n, l) => words(n, l).join(''); assert.equal(t(3), '3 people here now', 'shown in English, like the buttons'); assert.equal(t(3, 'en'), '3 people here now'); assert.equal(t(2, 'ar'), 'شخصان هنا الآن'); assert.match(t(3, 'ar'), /أشخاص/); assert.match(t(12, 'ar'), /شخصًا/); assert.match(t(100, 'ar'), /شخص هنا/); assert.equal(t(3, 'bn'), 'এখন এখানে ৩ জন আছেন');
   for (const l of ['en', 'ar', 'bn', 'ur', 'tr', 'id', 'ms', 'fr', 'es', 'de']) for (const n of [2, 3, 12, 100, 1234]) assert.ok(t(n, l).length > 5 && !/undefined|\{n\}/.test(t(n, l)), l + n); assert.equal(t(3, 'zz'), t(3, 'en'));
   for (const l of ['en', 'ar', 'bn', 'ur', 'tr', 'id', 'ms', 'fr', 'es', 'de']) for (const n of [2, 3, 12, 1234]) { const b = words(n, l, true).join(''); assert.ok(b.length > 3 && b.length <= t(n, l).length && !/undefined|\{n\}/.test(b), l + n); }
 });
