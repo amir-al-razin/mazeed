@@ -55,6 +55,7 @@ Three studies were compared on a 390px screen first (`shots/studies`): the meado
 - `src/check.ts` repeats the fixed rules in the browser only to explain them kindly. The server does not rely on it.
 - Limits count a hash of the address made with a salt that is thrown away within two days.
 - **Real time.** A line that is published, taken back or hidden is announced at once on a Realtime channel that only the database can send to, and only with what is already public. The writer of a waiting line listens on a place of their own, worked out from the line's secret key, and hears only "look again". After a sleep or a lost connection the page asks `news_since` for exactly what it missed.
+- **How many are here.** Presence on a channel of its own, where visitors can be counted and nothing else. The key is a random number per browser and day, the payload is empty, and nothing is stored. `src/here.ts` shows it under the title from two people up, and hides it when alone, among one's own lines, or when the number is not known.
 - The free plan has room for 200 live connections and 2 million messages a month. A page out of sight gives its connection back after 45 seconds. Without a live connection the page asks every minute or so instead, says nothing about it, and tries again later.
 - The garden loads about 44 lines and never holds more than 60. Only real, approved lines are shown. An empty garden says that it is waiting for its first.
 - `functions/translate` is off until a provider and key are set. Google, Azure and Claude are in `providers.ts`; `terms.ts` keeps words of worship out of the machine's hands.
@@ -69,6 +70,7 @@ npx supabase start                                   # needs Docker; ports 553xx
 node --test --test-force-exit tests/access.test.mjs  # what a visitor, an author, another user and the reviewer can and cannot do
 node --test --test-force-exit tests/screen.test.mjs  # the fixed rules
 node --test --test-force-exit tests/limits.test.mjs  # limits, bots, reports
+node --test --test-force-exit tests/here.test.mjs    # how many are here
 node --test --test-force-exit tests/live.test.mjs    # what is announced, to whom, and catching up
 npm run standin                                      # a stand-in for OpenRouter, then in another terminal
 node --test --test-force-exit tests/check.test.mjs   # the check, its failures and retries; see the top of the file
@@ -99,6 +101,7 @@ Qur'an 14:7, quoted in part: لَئِن شَكَرْتُمْ لَأَزِيدَ�
 | `src/world/meadow.ts`, `flowers.ts`, `heavens.ts`, `stars.ts` | What is drawn |
 | `src/previews.ts` | Which lines show themselves, where and for how long |
 | `src/main.ts` | Flow, the open line, arrivals, writing, list |
+| `src/here.ts` | How many are here now |
 | `src/check.ts` | The rules explained while writing |
 | `src/server.ts`, `src/shares.ts`, `src/sync.ts` | The server, shared lines and their keys, the optional account |
 | `src/pages/review.ts` | The review page |

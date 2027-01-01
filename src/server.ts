@@ -71,7 +71,9 @@ export interface News { mark: number; old?: boolean; lines?: Line[]; gone?: stri
 export const news = (since: number | null) => rpc<News>('news_since', { p_after: since });
 /** The place where the writer of one line is told to look again. Only whoever holds the key can work it out. */
 async function ownTopic(key: string) { const h = async (b: BufferSource) => new Uint8Array(await crypto.subtle.digest('SHA-256', b)); return 'line:' + Array.from(await h(await h(new TextEncoder().encode(key))), (b) => b.toString(16).padStart(2, '0')).join(''); }
-export interface Hears { new: (l: Line) => void; gone: (id: string) => void; reminded: (id: string) => void; look: (key: string) => void; state: (up: boolean) => void }
+export interface Hears { new: (l: Line) => void; gone: (id: string) => void; reminded: (id: string) => void; look: (key: string) => void; here: (n: number | null) => void; state: (up: boolean) => void }
+/** A random number for being counted once, however many pages are open. It says nothing else, is used for nothing else, and is a new one every day. */
+let countMe = ''; const counted = () => { const day = new Date().toISOString().slice(0, 10), [d, k] = (flag.get('here') ?? '').split(':'); if (d === day && /^[0-9a-f]{16}$/.test(k ?? '')) return k; if (!countMe.startsWith(day)) countMe = `${day}:${newKey().slice(0, 16)}`; flag.set('here', countMe); return countMe.slice(11); };
 /**
  * The live connection. There is room for 200 at once on the free plan, so a page nobody is looking at gives its place back,
  * and a page that is refused steps aside for a while instead of knocking. `up` says whether to rely on it.
@@ -86,7 +88,7 @@ export class Live {
   private away = 0;
   /** After a sleep the old connection may look open and be dead, so it is always made anew. */
   private wake(anew: boolean) { if (anew || !this.c) { this.fails = Math.min(this.fails, 1); this.start(); } }
-  stop() { this.turn++; clearTimeout(this.timer); const c = this.c; this.c = null; this.own.clear(); this.set(false); if (c) { try { c.disconnect(); } catch { /* already gone */ } } }
+  stop() { this.turn++; clearTimeout(this.timer); const c = this.c; this.c = null; this.own.clear(); this.on.here(null); this.set(false); if (c) { try { c.disconnect(); } catch { /* already gone */ } } }
   private set(up: boolean) { if (up !== this.up) { this.up = up; this.on.state(up); } }
   async start() {
     this.stop(); if (document.hidden || !navigator.onLine) return; const t = this.turn, lib = await import('@supabase/supabase-js').catch(() => null); if (t !== this.turn) return; if (!lib) return this.later();
@@ -96,6 +98,10 @@ export class Live {
     // Given a while to join, or to come back after a stumble. Then the page looks for itself, and this tries again later.
     const give = () => { clearTimeout(this.timer); this.timer = window.setTimeout(() => { if (mine() && !this.up) this.later(); }, 15000); };
     give(); ch.subscribe((s) => { if (!mine()) return; if (s === 'SUBSCRIBED') { clearTimeout(this.timer); this.fails = 0; this.set(true); this.listen(); } else { this.set(false); give(); } });
+    // Who is here is only ever counted. Until the first full answer, with oneself in it, the number is not known.
+    const me = counted(), here = c.channel('here', { config: { private: true, presence: { key: me } } }); let on = false;
+    here.on('presence', { event: 'sync' }, () => { if (!mine() || !on) return; const s = here.presenceState(); this.on.here(me in s ? Object.keys(s).length : null); })
+      .subscribe((s) => { if (!mine()) return; on = s === 'SUBSCRIBED'; if (on) void here.track({}); else this.on.here(null); });
   }
   private later() { this.stop(); const n = Math.min(300, 60 * 2 ** this.fails++) * (0.7 + Math.random() * 0.6); this.timer = window.setTimeout(() => this.start(), n * 1000); }
   /** Lines of one's own that are still waiting. */

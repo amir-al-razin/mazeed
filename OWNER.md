@@ -55,7 +55,7 @@ Days begin at midnight UTC. Writing only for oneself is never limited. The first
 
 - Supabase pauses a free project after a week without use. The garden then says that it is not answering. Open https://supabase.com/dashboard, choose **mazeed**, and press the button to restore it.
 - There are no automatic backups. Paid plans have daily ones.
-- Up to 200 people can be connected live at the same moment, and see new lines within seconds. For anyone beyond that, new lines appear within about a minute. The same happens if the monthly 2 million live messages run out: one new line seen by 100 people counts as about 101.
+- Up to 200 people can be connected live at the same moment, and see new lines within seconds. For anyone beyond that, new lines appear within about a minute. The same happens if the monthly 2 million live messages run out: one new line seen by 100 people counts as about 101. Counting who is here uses messages too: every arrival and every departure is told to everyone who is there. With about 10 people there at any time the month has room for roughly 100,000 visits, with 50 for roughly 20,000. Visits beyond that hide the number and make new lines a minute slower; nothing else changes.
 
 ## Optional: keep a garden across devices (Google sign-in)
 

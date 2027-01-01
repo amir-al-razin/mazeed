@@ -34,6 +34,12 @@ button { background: none; border: 0; cursor: pointer; padding: 0; touch-action:
 .mark { font: 500 22px/1 var(--serif); } .mark-ar { font: 400 21px/1 'Amiri'; margin-inline-start: 4px; }
 button.t { min-height: 48px; padding-inline: 10px 4px; font-size: 17px; font-weight: 500; pointer-events: auto; text-shadow: 0 1px 6px rgb(7 20 28 / .8); }
 .pair { display: flex; margin-inline-start: auto; padding: 0 3px; border-radius: 22px; background: var(--plate); pointer-events: auto; text-shadow: none; }
+/* How many are here: small, warm and still, like a firefly that has settled under the name. */
+.here { position: absolute; left: calc(var(--side) + 5px); top: calc(max(6px, env(safe-area-inset-top)) + 37px); display: flex; align-items: center; gap: 7px; font: 400 14px/18px var(--sans); color: var(--cream-2); white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity 1.6s ease, visibility 1.6s; }
+.here.on { opacity: 1; visibility: visible; } .own-view .here { opacity: 0; visibility: hidden; }
+.here i { width: 4px; height: 4px; border-radius: 50%; background: var(--light); box-shadow: 0 0 6px 2px rgb(255 214 140 / .38); animation: firefly 6s ease-in-out infinite; }
+.here-t { white-space: pre; } .here-t > span { transition: opacity .7s ease; } .here-t > .off { opacity: 0; }
+@keyframes firefly { 50% { opacity: .45; } } @media (prefers-reduced-motion: reduce) { .here i { animation: none; } .here, .here-t > span { transition: none; } }
 .pair button { position: relative; z-index: 0; min-height: 44px; padding: 0 13px 1px; font-size: 17px; color: var(--cream-2); } .pair button[aria-pressed=true] { color: var(--ink); font-weight: 500; }
 .pair button::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border-radius: 18px; transition: background-color .4s; } .pair button[aria-pressed=true]::before { background: var(--cream); } .pair button:hover { color: var(--cream); } .pair button[aria-pressed=true]:hover { color: var(--ink); }
 .menu { position: absolute; top: calc(100% - 2px); right: var(--side); display: grid; background: var(--deep); padding: 4px 0; pointer-events: auto; border-radius: 6px; text-shadow: none; }
@@ -150,3 +156,4 @@ fieldset.col { flex-direction: column; margin-block: 14px 6px; } #r-words { padd
 .sheet .err:not(:empty) { margin-bottom: 12px; } .sheet .err:not(:empty) + .fine { display: none; }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 [aria-disabled='true'].line { opacity: .6; } [aria-disabled='true'].solid { opacity: .7; }
+@media (min-width: 800px) { .here { top: 53px; font-size: 15px; } }

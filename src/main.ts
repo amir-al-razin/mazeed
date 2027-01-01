@@ -8,6 +8,7 @@ import { flag, isDemo, load, save, type Entry } from './store';
 import { clamp, hash } from './util';
 import { Previews } from './previews';
 import * as server from './server';
+import { Here } from './here';
 import * as shares from './shares';
 import * as sync from './sync';
 import { connected, type Line } from './server';
@@ -30,7 +31,7 @@ const ofLine = (l: Line, at: Spot): Node => { const h = hash(l.id); return node(
 // The shared place lives in the world while it is shown, and is set aside while someone is among their own.
 const inWorld = () => !!W && view === 'shared', here = () => (inWorld() ? W!.nodes : shared.nodes);
 /** Every line this page has held since it opened, so that news heard twice does not bring one back. */
-const known = new Set<string>(); let mark_: number | null = null, live: server.Live | null = null;
+const known = new Set<string>(); addEventListener('resize', () => around.turned()); const around = new Here($('here'), () => (innerHeight <= 480 || innerWidth < 360 ? 0 : document.querySelector('.pair')!.getBoundingClientRect().left - $('here').getBoundingClientRect().left - 6)); let mark_: number | null = null, live: server.Live | null = null;
 function put(n: Node, from?: Node, grown = true) { if (n.line) known.add(n.id); if (inWorld()) { if (!W!.get(n.id)) { W!.add(n); if (from) W!.threads.push({ from, to: n, g: grown ? 1 : 0, rate: 1 / 5 }); } } else if (!shared.nodes.some((o) => o.id === n.id)) { shared.nodes.push(n); if (from) shared.threads.push({ from, to: n, g: 1, rate: 0.4 }); } }
 function drop(n: Node, rate = 0.5) { plan.forget(n.at); if (inWorld()) { n.gone = true; n.delay = 0; n.rate = rate; } else { shared.nodes = shared.nodes.filter((o) => o !== n); shared.threads = shared.threads.filter((t) => t.from !== n && t.to !== n); } }
 const born = performance.now(), quietly = (n: Node) => { const start = performance.now() - born < 12000; n.g = start ? 0.45 : 0; n.rate = start ? 0.5 : 0.3; n.delay = Math.random() * (start ? 0.5 : 1.6); };
@@ -130,7 +131,7 @@ const off = (n: Node) => { const s = W!.screen(n); return s.front ? Math.hypot(s
 const box = (e: Element) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
 let kept: { x: number; y: number; w: number; h: number }[] = [], keptAt = 0;
 /** What the previews must leave clear. Looked up a few times a second, not every frame. */
-const blocked = () => { const now = performance.now(); if (now - keptAt > 200) { keptAt = now; kept = [$('dock'), $('top'), $('where'), $('empty'), $('net'), $('hint'), ...(verse ? [...$('opening').querySelectorAll('.ayah, .meaning, .cite, .lede')] : [])].map(box).filter((b) => b.w && b.h); kept.push({ x: 0, y: innerHeight - 132, w: innerWidth, h: 60 }); } return kept; };
+const blocked = () => { const now = performance.now(); if (now - keptAt > 200) { keptAt = now; kept = [$('dock'), $('top'), $('here'), $('where'), $('empty'), $('net'), $('hint'), ...(verse ? [...$('opening').querySelectorAll('.ayah, .meaning, .cite, .lede')] : [])].map(box).filter((b) => b.w && b.h); kept.push({ x: 0, y: innerHeight - 132, w: innerWidth, h: 60 }); } return kept; };
 const mark = (n: Node) => (n.new ? 'Just arrived' : n.mine && view === 'shared' ? (['waiting', 'sending'].includes(shares.shareOf(n.id)?.state ?? '') ? shares.shareOf(n.id)?.care || shares.shareOf(n.id)?.held ? 'Yours, only you see it' : 'Yours, being checked' : 'Yours') : n.mine && shares.retry(n.id) ? 'Not shared. Tap to see why' : n.mine && n.fromOther ? 'You said me too' : '');
 
 // ---------- arrivals: only ever in the world ----------
@@ -148,6 +149,7 @@ const arrivals = {
   gone(id: string) { known.delete(id); const n = here().find((o) => o.id === id); if (n) { if (n === open) hideCap(); drop(n, 0.5); setTimeout(state, 2300); } if (shares.mineOnServer(id)) tend(shares.keyOf(id)); if (!W && dL.open && view === 'shared') fillList(); },
   reminded(id: string) { const n = here().find((o) => o.id === id); if (n && n.gave < 1) n.gave = 1; if (shares.mineOnServer(id)) tend(shares.keyOf(id)); },
   look(key: string) { tend([key]); },
+  here(n: number | null) { around.set(n); },
   /** Connected, perhaps after a while away: ask what was missed meanwhile. */
   state(ok: boolean) { if (ok) { if (reach === 'no') gather(); else freshen(); } },
 };
@@ -200,7 +202,7 @@ function meToo(n: Node, btn?: HTMLButtonElement) {
 // ---------- yours, everyone's, garden, sky ----------
 function labels() {
   const sky = W?.look === 'sky', own = view === 'mine'; $('to-garden').setAttribute('aria-pressed', String(!sky)); $('to-sky').setAttribute('aria-pressed', String(sky)); $('own').textContent = own ? 'Everyone’s' : 'Mine'; $('list').textContent = own ? 'My list' : 'All lines'; $('pause').textContent = W?.paused ? 'Let it move' : 'Stay still';
-  $('pause').hidden = !!W?.reduced; $('report').hidden = !open?.line; state();
+  stage.classList.toggle('own-view', own); $('pause').hidden = !!W?.reduced; $('report').hidden = !open?.line; state();
 }
 async function show(v: 'shared' | 'mine', keepCam = false) {
   if (v === view) return; halt(); settleIn(); hideCap(); P?.forget(); path = []; pathAt = -1; if (W && v === 'mine') { shared.nodes = W.nodes.filter((n) => !n.gone); shared.threads = W.threads.filter((t) => !t.from.gone && !t.to.gone); } view = v; labels(); if (!W) return; const w = W;
